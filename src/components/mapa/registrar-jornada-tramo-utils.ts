@@ -1,6 +1,12 @@
+import type { SupabaseClient } from "@supabase/supabase-js"
+
 import type { CanalTramo } from "@/src/data/tramos/types"
 import type { TramoRegistroMaquinaria, TramoRegistroMaquinariaInput } from "@/src/lib/tramo-maquinaria-historial"
-import type { ProyectoEquipoMaquinaria } from "@/src/lib/proyecto-equipos-maquinaria"
+import {
+  cargarEquiposMaquinariaProyecto,
+  crearEquipoMaquinaria,
+  type ProyectoEquipoMaquinaria,
+} from "@/src/lib/proyecto-equipos-maquinaria"
 import type { TramoPuntoAvance } from "@/src/lib/tramo-geometria"
 
 export const EQUIPO_OTRO_VALUE = "__otro__"
@@ -57,6 +63,78 @@ export function validarJornadaFormState(
   }
 
   return null
+}
+
+function ordenarEquiposPorNombre(equipos: ProyectoEquipoMaquinaria[]): ProyectoEquipoMaquinaria[] {
+  return [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+}
+
+function buscarEquipoPorNombre(
+  equipos: ProyectoEquipoMaquinaria[],
+  nombre: string
+): ProyectoEquipoMaquinaria | undefined {
+  const clave = nombre.trim().toLowerCase()
+  return equipos.find((e) => e.nombre.trim().toLowerCase() === clave)
+}
+
+/** Si el usuario eligió «nuevo equipo», lo crea en el catálogo (o reutiliza el existente por nombre). */
+export async function asegurarEquipoCatalogoParaJornada(
+  supabase: SupabaseClient,
+  proyectoId: string,
+  state: RegistrarJornadaFormState,
+  equipos: ProyectoEquipoMaquinaria[]
+): Promise<{
+  equipos: ProyectoEquipoMaquinaria[]
+  state: RegistrarJornadaFormState
+}> {
+  if (state.equipoSeleccionId !== EQUIPO_OTRO_VALUE) {
+    return { equipos, state }
+  }
+
+  const nombre = state.equipoOtroTexto.trim()
+  const existente = buscarEquipoPorNombre(equipos, nombre)
+  if (existente) {
+    return {
+      equipos,
+      state: {
+        ...state,
+        equipoSeleccionId: existente.id,
+        equipoOtroTexto: "",
+      },
+    }
+  }
+
+  try {
+    const creado = await crearEquipoMaquinaria(supabase, proyectoId, nombre)
+    const equiposActualizados = ordenarEquiposPorNombre([...equipos, creado])
+    return {
+      equipos: equiposActualizados,
+      state: {
+        ...state,
+        equipoSeleccionId: creado.id,
+        equipoOtroTexto: "",
+      },
+    }
+  } catch (err) {
+    const mensaje = err instanceof Error ? err.message : ""
+    if (mensaje.includes("Ya existe un equipo")) {
+      const recargados = await cargarEquiposMaquinariaProyecto(supabase, proyectoId, {
+        soloActivos: true,
+      })
+      const coincidente = buscarEquipoPorNombre(recargados, nombre)
+      if (coincidente) {
+        return {
+          equipos: recargados,
+          state: {
+            ...state,
+            equipoSeleccionId: coincidente.id,
+            equipoOtroTexto: "",
+          },
+        }
+      }
+    }
+    throw err
+  }
 }
 
 export function jornadaInputDesdeFormState(
