@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select"
 import { RegistrarJornadaTramoFields } from "@/src/components/mapa/RegistrarJornadaTramoFields"
 import {
+  asegurarEquipoCatalogoParaJornada,
   buscarRegistroJornadaLegacyParaPunto,
   estadoInicialJornada,
   jornadaFormDesdeRegistro,
@@ -295,7 +296,7 @@ export function ConfirmarPuntoMinitramoModal({
 
     let jornada: TramoRegistroMaquinariaInput | null = null
     if (mostrarJornada && incluirJornada) {
-      const equipos =
+      let equipos =
         equiposCatalogo.length > 0
           ? equiposCatalogo
           : await cargarEquiposMaquinariaProyecto(supabase, propuesta.tramo.proyecto_id, {
@@ -306,7 +307,25 @@ export function ConfirmarPuntoMinitramoModal({
         setErrorJornada(validacion)
         return
       }
-      jornada = jornadaInputDesdeFormState(jornadaForm, equipos)
+      try {
+        const resuelto = await asegurarEquipoCatalogoParaJornada(
+          supabase,
+          propuesta.tramo.proyecto_id,
+          jornadaForm,
+          equipos
+        )
+        equipos = resuelto.equipos
+        setEquiposCatalogo(equipos)
+        if (resuelto.state !== jornadaForm) {
+          setJornadaForm(resuelto.state)
+        }
+        jornada = jornadaInputDesdeFormState(resuelto.state, equipos)
+      } catch (err) {
+        setErrorJornada(
+          err instanceof Error ? err.message : "No se pudo registrar el equipo en el catálogo."
+        )
+        return
+      }
       if (!jornada) {
         setErrorJornada("Complete los datos de la jornada.")
         return
@@ -493,6 +512,8 @@ export function ConfirmarPuntoMinitramoModal({
                   onChange={(patch) => setJornadaForm((prev) => ({ ...prev, ...patch }))}
                   disabled={loading}
                   selectContentZIndexClass={Z_MAPA_SELECT_EN_DIALOG}
+                  equiposCatalogo={equiposCatalogo}
+                  onEquiposCatalogoChange={setEquiposCatalogo}
                 />
               ) : null}
               {errorJornada ? (
