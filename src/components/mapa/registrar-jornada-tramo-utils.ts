@@ -1,20 +1,18 @@
-import type { SupabaseClient } from "@supabase/supabase-js"
-
 import type { CanalTramo } from "@/src/data/tramos/types"
 import type { TramoRegistroMaquinaria, TramoRegistroMaquinariaInput } from "@/src/lib/tramo-maquinaria-historial"
-import {
-  cargarEquiposMaquinariaProyecto,
-  crearEquipoMaquinaria,
-  type ProyectoEquipoMaquinaria,
-} from "@/src/lib/proyecto-equipos-maquinaria"
+import type { ProyectoEquipoMaquinaria } from "@/src/lib/proyecto-equipos-maquinaria"
 import type { TramoPuntoAvance } from "@/src/lib/tramo-geometria"
 
 export const EQUIPO_OTRO_VALUE = "__otro__"
 
+/** Separador al guardar varios equipos en el campo texto `equipo`. */
+export const SEPARADOR_EQUIPOS_JORNADA = ", "
+
 export type RegistrarJornadaFormState = {
   fecha: string
   metros: string
-  equipoSeleccionId: string
+  equiposSeleccionIds: string[]
+  /** Solo si alguna fila usa `EQUIPO_OTRO_VALUE` (registros antiguos sin catálogo). */
   equipoOtroTexto: string
   horas: string
   observaciones: string
@@ -25,34 +23,64 @@ export function estadoInicialJornada(fechaIso?: string): RegistrarJornadaFormSta
   return {
     fecha: hoy,
     metros: "",
-    equipoSeleccionId: "",
+    equiposSeleccionIds: [""],
     equipoOtroTexto: "",
     horas: "",
     observaciones: "",
   }
 }
 
-export function resolverNombreEquipoJornada(
-  state: RegistrarJornadaFormState,
+function resolverNombreFilaEquipo(
+  equipoId: string,
+  equipoOtroTexto: string,
   equipos: ProyectoEquipoMaquinaria[]
 ): string {
-  if (state.equipoSeleccionId === EQUIPO_OTRO_VALUE) {
-    return state.equipoOtroTexto.trim()
+  if (equipoId === EQUIPO_OTRO_VALUE) {
+    return equipoOtroTexto.trim()
   }
-  const encontrado = equipos.find((e) => e.id === state.equipoSeleccionId)
+  const encontrado = equipos.find((e) => e.id === equipoId)
   return encontrado?.nombre.trim() ?? ""
+}
+
+/** Ids de catálogo elegidos (sin filas vacías ni duplicados). */
+export function equiposIdsEfectivosJornada(state: RegistrarJornadaFormState): string[] {
+  const vistos = new Set<string>()
+  const ids: string[] = []
+  for (const id of state.equiposSeleccionIds) {
+    const trimmed = id.trim()
+    if (!trimmed || vistos.has(trimmed)) continue
+    vistos.add(trimmed)
+    ids.push(trimmed)
+  }
+  return ids
+}
+
+export function resolverNombresEquiposJornada(
+  state: RegistrarJornadaFormState,
+  equipos: ProyectoEquipoMaquinaria[]
+): string[] {
+  return equiposIdsEfectivosJornada(state)
+    .map((id) => resolverNombreFilaEquipo(id, state.equipoOtroTexto, equipos))
+    .filter((nombre) => nombre.length > 0)
 }
 
 export function validarJornadaFormState(
   state: RegistrarJornadaFormState,
   equipos: ProyectoEquipoMaquinaria[]
 ): string | null {
-  const equipoFinal = resolverNombreEquipoJornada(state, equipos)
+  const ids = equiposIdsEfectivosJornada(state)
+  const nombres = resolverNombresEquiposJornada(state, equipos)
   const metrosNum = Number(state.metros.replace(",", "."))
 
-  if (!state.fecha || !state.equipoSeleccionId || !equipoFinal) {
-    return "Complete fecha y equipo de la jornada."
+  const idsSinVaciar = state.equiposSeleccionIds.map((id) => id.trim()).filter(Boolean)
+  if (idsSinVaciar.length !== new Set(idsSinVaciar).size) {
+    return "No repita el mismo equipo en la jornada."
   }
+
+  if (!state.fecha || ids.length === 0 || nombres.length !== ids.length) {
+    return "Complete fecha y al menos un equipo de la jornada."
+  }
+
   if (!Number.isFinite(metrosNum) || metrosNum < 0) {
     return "Indique metros desazolvados válidos."
   }
@@ -65,78 +93,6 @@ export function validarJornadaFormState(
   return null
 }
 
-function ordenarEquiposPorNombre(equipos: ProyectoEquipoMaquinaria[]): ProyectoEquipoMaquinaria[] {
-  return [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
-}
-
-function buscarEquipoPorNombre(
-  equipos: ProyectoEquipoMaquinaria[],
-  nombre: string
-): ProyectoEquipoMaquinaria | undefined {
-  const clave = nombre.trim().toLowerCase()
-  return equipos.find((e) => e.nombre.trim().toLowerCase() === clave)
-}
-
-/** Si el usuario eligió «nuevo equipo», lo crea en el catálogo (o reutiliza el existente por nombre). */
-export async function asegurarEquipoCatalogoParaJornada(
-  supabase: SupabaseClient,
-  proyectoId: string,
-  state: RegistrarJornadaFormState,
-  equipos: ProyectoEquipoMaquinaria[]
-): Promise<{
-  equipos: ProyectoEquipoMaquinaria[]
-  state: RegistrarJornadaFormState
-}> {
-  if (state.equipoSeleccionId !== EQUIPO_OTRO_VALUE) {
-    return { equipos, state }
-  }
-
-  const nombre = state.equipoOtroTexto.trim()
-  const existente = buscarEquipoPorNombre(equipos, nombre)
-  if (existente) {
-    return {
-      equipos,
-      state: {
-        ...state,
-        equipoSeleccionId: existente.id,
-        equipoOtroTexto: "",
-      },
-    }
-  }
-
-  try {
-    const creado = await crearEquipoMaquinaria(supabase, proyectoId, nombre)
-    const equiposActualizados = ordenarEquiposPorNombre([...equipos, creado])
-    return {
-      equipos: equiposActualizados,
-      state: {
-        ...state,
-        equipoSeleccionId: creado.id,
-        equipoOtroTexto: "",
-      },
-    }
-  } catch (err) {
-    const mensaje = err instanceof Error ? err.message : ""
-    if (mensaje.includes("Ya existe un equipo")) {
-      const recargados = await cargarEquiposMaquinariaProyecto(supabase, proyectoId, {
-        soloActivos: true,
-      })
-      const coincidente = buscarEquipoPorNombre(recargados, nombre)
-      if (coincidente) {
-        return {
-          equipos: recargados,
-          state: {
-            ...state,
-            equipoSeleccionId: coincidente.id,
-            equipoOtroTexto: "",
-          },
-        }
-      }
-    }
-    throw err
-  }
-}
-
 export function jornadaInputDesdeFormState(
   state: RegistrarJornadaFormState,
   equipos: ProyectoEquipoMaquinaria[]
@@ -146,15 +102,16 @@ export function jornadaInputDesdeFormState(
 
   const metrosNum = Number(state.metros.replace(",", "."))
   const horasNum = state.horas.trim() ? Number(state.horas.replace(",", ".")) : null
-  const equipo = resolverNombreEquipoJornada(state, equipos)
+  const ids = equiposIdsEfectivosJornada(state)
+  const nombres = resolverNombresEquiposJornada(state, equipos)
+  const equipoTexto = nombres.join(SEPARADOR_EQUIPOS_JORNADA)
 
-  const equipoId =
-    state.equipoSeleccionId === EQUIPO_OTRO_VALUE ? null : state.equipoSeleccionId
+  const equipoId = ids.length === 1 && ids[0] !== EQUIPO_OTRO_VALUE ? ids[0]! : null
 
   return {
     fecha: state.fecha,
     metros_desasolados: metrosNum,
-    equipo,
+    equipo: equipoTexto,
     equipo_id: equipoId,
     duracion_horas: horasNum,
     observaciones: state.observaciones.trim() || null,
@@ -165,31 +122,63 @@ function fechaIsoDesdeCreatedAt(createdAt: string): string {
   return createdAt.slice(0, 10)
 }
 
+function nombresDesdeTextoEquipo(equipo: string): string[] {
+  return equipo
+    .split(",")
+    .map((parte) => parte.trim())
+    .filter(Boolean)
+}
+
+function idsDesdeRegistroEquipo(
+  registro: TramoRegistroMaquinaria,
+  equipos: ProyectoEquipoMaquinaria[]
+): { ids: string[]; equipoOtroTexto: string } {
+  if (registro.equipo_id && equipos.some((e) => e.id === registro.equipo_id)) {
+    const nombres = nombresDesdeTextoEquipo(registro.equipo)
+    if (nombres.length <= 1) {
+      return { ids: [registro.equipo_id], equipoOtroTexto: "" }
+    }
+  }
+
+  const nombres = nombresDesdeTextoEquipo(registro.equipo)
+  if (nombres.length === 0) {
+    return { ids: [""], equipoOtroTexto: "" }
+  }
+
+  const ids: string[] = []
+  let equipoOtroTexto = ""
+  let usoOtro = false
+
+  for (const nombre of nombres) {
+    const porNombre = equipos.find(
+      (e) => e.nombre.trim().toLowerCase() === nombre.toLowerCase()
+    )
+    if (porNombre) {
+      ids.push(porNombre.id)
+    } else if (!usoOtro && nombres.length === 1) {
+      ids.push(EQUIPO_OTRO_VALUE)
+      equipoOtroTexto = registro.equipo
+      usoOtro = true
+    } else {
+      ids.push(EQUIPO_OTRO_VALUE)
+      equipoOtroTexto = nombre
+      usoOtro = true
+    }
+  }
+
+  return { ids: ids.length > 0 ? ids : [""], equipoOtroTexto }
+}
+
 export function jornadaFormDesdeRegistro(
   registro: TramoRegistroMaquinaria,
   equipos: ProyectoEquipoMaquinaria[]
 ): RegistrarJornadaFormState {
-  let equipoSeleccionId = ""
-  let equipoOtroTexto = ""
-
-  if (registro.equipo_id && equipos.some((e) => e.id === registro.equipo_id)) {
-    equipoSeleccionId = registro.equipo_id
-  } else {
-    const porNombre = equipos.find(
-      (e) => e.nombre.trim().toLowerCase() === registro.equipo.trim().toLowerCase()
-    )
-    if (porNombre) {
-      equipoSeleccionId = porNombre.id
-    } else {
-      equipoSeleccionId = EQUIPO_OTRO_VALUE
-      equipoOtroTexto = registro.equipo
-    }
-  }
+  const { ids, equipoOtroTexto } = idsDesdeRegistroEquipo(registro, equipos)
 
   return {
     fecha: registro.fecha,
     metros: String(registro.metros_desasolados),
-    equipoSeleccionId,
+    equiposSeleccionIds: ids,
     equipoOtroTexto,
     horas: registro.duracion_horas != null ? String(registro.duracion_horas) : "",
     observaciones: registro.observaciones ?? "",

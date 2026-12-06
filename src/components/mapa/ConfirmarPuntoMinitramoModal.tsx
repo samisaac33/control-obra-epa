@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/select"
 import { RegistrarJornadaTramoFields } from "@/src/components/mapa/RegistrarJornadaTramoFields"
 import {
-  asegurarEquipoCatalogoParaJornada,
   buscarRegistroJornadaLegacyParaPunto,
+  equiposIdsEfectivosJornada,
   estadoInicialJornada,
   jornadaFormDesdeRegistro,
   jornadaInputDesdeFormState,
@@ -278,7 +278,7 @@ export function ConfirmarPuntoMinitramoModal({
         setRegistroJornadaId(registroJornadaIdInicial)
       }
       setJornadaForm((prev) => {
-        if (prev.metros.trim() || prev.equipoSeleccionId.trim()) return prev
+        if (prev.metros.trim() || equiposIdsEfectivosJornada(prev).length > 0) return prev
         const metrosSugeridos = sugerirMetrosJornada()
         return {
           ...estadoInicialJornada(),
@@ -296,7 +296,7 @@ export function ConfirmarPuntoMinitramoModal({
 
     let jornada: TramoRegistroMaquinariaInput | null = null
     if (mostrarJornada && incluirJornada) {
-      let equipos =
+      const equipos =
         equiposCatalogo.length > 0
           ? equiposCatalogo
           : await cargarEquiposMaquinariaProyecto(supabase, propuesta.tramo.proyecto_id, {
@@ -307,25 +307,7 @@ export function ConfirmarPuntoMinitramoModal({
         setErrorJornada(validacion)
         return
       }
-      try {
-        const resuelto = await asegurarEquipoCatalogoParaJornada(
-          supabase,
-          propuesta.tramo.proyecto_id,
-          jornadaForm,
-          equipos
-        )
-        equipos = resuelto.equipos
-        setEquiposCatalogo(equipos)
-        if (resuelto.state !== jornadaForm) {
-          setJornadaForm(resuelto.state)
-        }
-        jornada = jornadaInputDesdeFormState(resuelto.state, equipos)
-      } catch (err) {
-        setErrorJornada(
-          err instanceof Error ? err.message : "No se pudo registrar el equipo en el catálogo."
-        )
-        return
-      }
+      jornada = jornadaInputDesdeFormState(jornadaForm, equipos)
       if (!jornada) {
         setErrorJornada("Complete los datos de la jornada.")
         return

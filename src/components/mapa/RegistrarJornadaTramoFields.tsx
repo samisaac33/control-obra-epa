@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
-import { Plus } from "lucide-react"
+import { Plus, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -23,7 +23,6 @@ import {
 import { useEsViewportMovil } from "@/src/hooks/useEsViewportMovil"
 import {
   cargarEquiposMaquinariaProyecto,
-  crearEquipoMaquinaria,
   type ProyectoEquipoMaquinaria,
 } from "@/src/lib/proyecto-equipos-maquinaria"
 import { createClient } from "@/src/lib/supabase/client"
@@ -35,13 +34,124 @@ type RegistrarJornadaTramoFieldsProps = {
   values: RegistrarJornadaFormState
   onChange: (patch: Partial<RegistrarJornadaFormState>) => void
   disabled?: boolean
-  /** z-index del Select Radix (p. ej. 90 dentro del modal confirmar punto). */
   selectContentZIndexClass?: string
   required?: boolean
-  /** Catálogo controlado por el padre (p. ej. modal confirmar punto). */
   equiposCatalogo?: ProyectoEquipoMaquinaria[]
   onEquiposCatalogoChange?: (equipos: ProyectoEquipoMaquinaria[]) => void
-  permitirAgregarEquipoCatalogo?: boolean
+}
+
+type FilaEquipoProps = {
+  idPrefix: string
+  index: number
+  totalFilas: number
+  value: string
+  equiposCatalogo: ProyectoEquipoMaquinaria[]
+  cargandoEquipos: boolean
+  disabled: boolean
+  required: boolean
+  usarSelectNativo: boolean
+  selectContentZIndexClass: string
+  idsElegidosEnOtrasFilas: Set<string>
+  onChangeValue: (value: string) => void
+  onQuitar: () => void
+}
+
+function FilaEquipoSelect({
+  idPrefix,
+  index,
+  totalFilas,
+  value,
+  equiposCatalogo,
+  cargandoEquipos,
+  disabled,
+  required,
+  usarSelectNativo,
+  selectContentZIndexClass,
+  idsElegidosEnOtrasFilas,
+  onChangeValue,
+  onQuitar,
+}: FilaEquipoProps) {
+  const selectId = `${idPrefix}-equipo-${index}`
+  const etiquetaFila =
+    totalFilas > 1 ? `Equipo / maquinaria ${index + 1}` : "Equipo / maquinaria"
+
+  const opciones = equiposCatalogo.filter(
+    (item) => item.id === value || !idsElegidosEnOtrasFilas.has(item.id)
+  )
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <Label htmlFor={selectId} className={cn(index > 0 && "sr-only")}>
+          {index === 0 ? etiquetaFila : `Equipo ${index + 1}`}
+        </Label>
+        {usarSelectNativo ? (
+          <select
+            id={selectId}
+            required={required && index === 0}
+            disabled={disabled}
+            value={value}
+            onChange={(event) => onChangeValue(event.target.value)}
+            className={cn(
+              "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none",
+              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+              "disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
+            )}
+          >
+            <option value="" disabled={value !== ""}>
+              {cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
+            </option>
+            {opciones.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nombre}
+              </option>
+            ))}
+            {value === EQUIPO_OTRO_VALUE ? (
+              <option value={EQUIPO_OTRO_VALUE}>Otro (texto libre)…</option>
+            ) : null}
+          </select>
+        ) : (
+          <Select value={value || undefined} onValueChange={onChangeValue} disabled={disabled}>
+            <SelectTrigger id={selectId} className="h-10 w-full">
+              <SelectValue
+                placeholder={cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
+              />
+            </SelectTrigger>
+            <SelectContent
+              position="popper"
+              side="bottom"
+              className={cn(
+                selectContentZIndexClass,
+                "max-h-[min(16rem,50dvh)] w-(--radix-select-trigger-width)"
+              )}
+            >
+              {opciones.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.nombre}
+                </SelectItem>
+              ))}
+              {value === EQUIPO_OTRO_VALUE ? (
+                <SelectItem value={EQUIPO_OTRO_VALUE}>Otro (texto libre)…</SelectItem>
+              ) : null}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      {totalFilas > 1 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="mt-7 shrink-0 text-muted-foreground"
+          disabled={disabled}
+          onClick={onQuitar}
+          aria-label={`Quitar equipo ${index + 1}`}
+        >
+          <X className="size-4" />
+        </Button>
+      ) : null}
+    </div>
+  )
 }
 
 export function RegistrarJornadaTramoFields({
@@ -54,7 +164,6 @@ export function RegistrarJornadaTramoFields({
   required = true,
   equiposCatalogo: equiposCatalogoProp,
   onEquiposCatalogoChange,
-  permitirAgregarEquipoCatalogo = true,
 }: RegistrarJornadaTramoFieldsProps) {
   const supabase = useMemo(() => createClient(), [])
   const esViewportMovil = useEsViewportMovil()
@@ -63,78 +172,55 @@ export function RegistrarJornadaTramoFields({
   const [equiposCatalogoLocal, setEquiposCatalogoLocal] = useState<ProyectoEquipoMaquinaria[] | null>(
     null
   )
-  const [cargandoEquiposLocal, setCargandoEquiposLocal] = useState(false)
 
   const equiposCatalogo = equiposCatalogoProp ?? equiposCatalogoLocal ?? []
   const cargandoEquipos =
     equiposCatalogoProp == null && equiposCatalogoLocal === null && Boolean(proyectoId)
 
-  const [agregarEquipoAbierto, setAgregarEquipoAbierto] = useState(false)
-  const [nombreNuevoEquipo, setNombreNuevoEquipo] = useState("")
-  const [guardandoNuevoEquipo, setGuardandoNuevoEquipo] = useState(false)
-  const [errorNuevoEquipo, setErrorNuevoEquipo] = useState<string | null>(null)
-
-  function actualizarCatalogo(equipos: ProyectoEquipoMaquinaria[]) {
-    if (equiposCatalogoProp != null && onEquiposCatalogoChange) {
-      onEquiposCatalogoChange(equipos)
-    } else {
-      setEquiposCatalogoLocal(equipos)
-    }
-  }
-
   useEffect(() => {
     if (equiposCatalogoProp != null || !proyectoId) return
     let cancelado = false
-    setCargandoEquiposLocal(true)
     void cargarEquiposMaquinariaProyecto(supabase, proyectoId, { soloActivos: true })
       .then((data) => {
-        if (!cancelado) setEquiposCatalogoLocal(data)
+        if (!cancelado) {
+          setEquiposCatalogoLocal(data)
+          onEquiposCatalogoChange?.(data)
+        }
       })
       .catch(() => {
         if (!cancelado) setEquiposCatalogoLocal([])
       })
-      .finally(() => {
-        if (!cancelado) setCargandoEquiposLocal(false)
-      })
     return () => {
       cancelado = true
     }
-  }, [equiposCatalogoProp, proyectoId, supabase])
+  }, [equiposCatalogoProp, proyectoId, supabase, onEquiposCatalogoChange])
 
-  async function handleAgregarEquipoCatalogo() {
-    const nombre = nombreNuevoEquipo.trim()
-    if (!nombre || !proyectoId) return
-    setGuardandoNuevoEquipo(true)
-    setErrorNuevoEquipo(null)
-    try {
-      const existente = equiposCatalogo.find(
-        (e) => e.nombre.trim().toLowerCase() === nombre.toLowerCase()
-      )
-      if (existente) {
-        onChange({ equipoSeleccionId: existente.id, equipoOtroTexto: "" })
-        setAgregarEquipoAbierto(false)
-        setNombreNuevoEquipo("")
-        return
-      }
-      const creado = await crearEquipoMaquinaria(supabase, proyectoId, nombre)
-      const actualizados = [...equiposCatalogo, creado].sort((a, b) =>
-        a.nombre.localeCompare(b.nombre, "es")
-      )
-      actualizarCatalogo(actualizados)
-      onChange({ equipoSeleccionId: creado.id, equipoOtroTexto: "" })
-      setAgregarEquipoAbierto(false)
-      setNombreNuevoEquipo("")
-    } catch (err) {
-      setErrorNuevoEquipo(
-        err instanceof Error ? err.message : "No se pudo agregar el equipo al catálogo."
-      )
-    } finally {
-      setGuardandoNuevoEquipo(false)
-    }
+  const filas = values.equiposSeleccionIds.length > 0 ? values.equiposSeleccionIds : [""]
+  const mostrarEquipoOtro = values.equiposSeleccionIds.includes(EQUIPO_OTRO_VALUE)
+  const camposDeshabilitados = disabled || cargandoEquipos
+
+  const idsCatalogoElegidos = new Set(
+    filas.filter((id) => id.trim() && id !== EQUIPO_OTRO_VALUE)
+  )
+  const puedeAnadirOtraFila = equiposCatalogo.some((e) => !idsCatalogoElegidos.has(e.id))
+
+  function actualizarFila(index: number, equipoId: string) {
+    const siguientes = [...filas]
+    siguientes[index] = equipoId
+    onChange({
+      equiposSeleccionIds: siguientes,
+      equipoOtroTexto: equipoId === EQUIPO_OTRO_VALUE ? values.equipoOtroTexto : "",
+    })
   }
 
-  const mostrarEquipoOtro = values.equipoSeleccionId === EQUIPO_OTRO_VALUE
-  const camposDeshabilitados = disabled || cargandoEquipos || guardandoNuevoEquipo
+  function quitarFila(index: number) {
+    const siguientes = filas.filter((_, i) => i !== index)
+    onChange({ equiposSeleccionIds: siguientes.length > 0 ? siguientes : [""] })
+  }
+
+  function anadirFilaEquipo() {
+    onChange({ equiposSeleccionIds: [...filas, ""] })
+  }
 
   return (
     <div className="space-y-3">
@@ -165,123 +251,49 @@ export function RegistrarJornadaTramoFields({
           />
         </div>
       </div>
-      <div className="space-y-1.5">
+
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor={`${idPrefix}-equipo`}>Equipo / maquinaria</Label>
-          {permitirAgregarEquipoCatalogo ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1 px-2 text-primary"
-              disabled={disabled || cargandoEquipos}
-              onClick={() => {
-                setAgregarEquipoAbierto((prev) => !prev)
-                setErrorNuevoEquipo(null)
-              }}
-            >
-              <Plus className="size-4" aria-hidden />
-              Nuevo equipo
-            </Button>
-          ) : null}
+          <span className="text-sm font-medium leading-none">Equipo / maquinaria</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 px-2 text-primary"
+            disabled={camposDeshabilitados || !puedeAnadirOtraFila}
+            onClick={anadirFilaEquipo}
+          >
+            <Plus className="size-4" aria-hidden />
+            Otro equipo
+          </Button>
         </div>
-        {agregarEquipoAbierto && permitirAgregarEquipoCatalogo ? (
-          <div className="space-y-2 rounded-lg border border-dashed border-primary/30 bg-primary/5 p-3">
-            <Label htmlFor={`${idPrefix}-equipo-nuevo`} className="text-xs text-muted-foreground">
-              Nombre del equipo (se guarda en el catálogo del proyecto)
-            </Label>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                id={`${idPrefix}-equipo-nuevo`}
-                value={nombreNuevoEquipo}
-                disabled={guardandoNuevoEquipo}
-                placeholder="Ej. Brazo largo"
-                onChange={(e) => setNombreNuevoEquipo(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault()
-                    void handleAgregarEquipoCatalogo()
-                  }
-                }}
+
+        <div className="space-y-2">
+          {filas.map((equipoId, index) => {
+            const idsEnOtrasFilas = new Set(
+              filas.filter((id, i) => i !== index && id && id !== EQUIPO_OTRO_VALUE)
+            )
+            return (
+              <FilaEquipoSelect
+                key={`${idPrefix}-equipo-row-${index}`}
+                idPrefix={idPrefix}
+                index={index}
+                totalFilas={filas.length}
+                value={equipoId}
+                equiposCatalogo={equiposCatalogo}
+                cargandoEquipos={cargandoEquipos}
+                disabled={camposDeshabilitados}
+                required={required}
+                usarSelectNativo={usarSelectNativoEquipo}
+                selectContentZIndexClass={selectContentZIndexClass}
+                idsElegidosEnOtrasFilas={idsEnOtrasFilas}
+                onChangeValue={(value) => actualizarFila(index, value)}
+                onQuitar={() => quitarFila(index)}
               />
-              <Button
-                type="button"
-                size="sm"
-                disabled={guardandoNuevoEquipo || !nombreNuevoEquipo.trim()}
-                onClick={() => void handleAgregarEquipoCatalogo()}
-              >
-                {guardandoNuevoEquipo ? "Guardando…" : "Agregar"}
-              </Button>
-            </div>
-            {errorNuevoEquipo ? (
-              <p className="text-xs text-destructive" role="alert">
-                {errorNuevoEquipo}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {usarSelectNativoEquipo ? (
-          <select
-            id={`${idPrefix}-equipo`}
-            required={required}
-            disabled={camposDeshabilitados}
-            value={values.equipoSeleccionId}
-            onChange={(event) => {
-              const value = event.target.value
-              onChange({
-                equipoSeleccionId: value,
-                equipoOtroTexto: value === EQUIPO_OTRO_VALUE ? values.equipoOtroTexto : "",
-              })
-            }}
-            className={cn(
-              "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none",
-              "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-              "disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
-            )}
-          >
-            <option value="" disabled={values.equipoSeleccionId !== ""}>
-              {cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
-            </option>
-            {equiposCatalogo.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.nombre}
-              </option>
-            ))}
-            <option value={EQUIPO_OTRO_VALUE}>Nuevo equipo (escribir aquí)…</option>
-          </select>
-        ) : (
-          <Select
-            value={values.equipoSeleccionId || undefined}
-            onValueChange={(value) => {
-              onChange({
-                equipoSeleccionId: value,
-                equipoOtroTexto: value === EQUIPO_OTRO_VALUE ? values.equipoOtroTexto : "",
-              })
-            }}
-            disabled={camposDeshabilitados}
-          >
-            <SelectTrigger id={`${idPrefix}-equipo`} className="h-10 w-full">
-              <SelectValue
-                placeholder={cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
-              />
-            </SelectTrigger>
-            <SelectContent
-              position="popper"
-              side="bottom"
-              className={cn(
-                selectContentZIndexClass,
-                "max-h-[min(16rem,50dvh)] w-(--radix-select-trigger-width)"
-              )}
-            >
-              {equiposCatalogo.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.nombre}
-                </SelectItem>
-              ))}
-              <SelectItem value={EQUIPO_OTRO_VALUE}>Nuevo equipo (escribir aquí)…</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
+            )
+          })}
+        </div>
+
         {equiposCatalogo.length === 0 && !cargandoEquipos ? (
           <p className="text-xs text-muted-foreground">
             No hay equipos en el catálogo.{" "}
@@ -294,23 +306,20 @@ export function RegistrarJornadaTramoFields({
             .
           </p>
         ) : null}
+
         {mostrarEquipoOtro ? (
-          <div className="mt-2 space-y-1">
-            <Input
-              id={`${idPrefix}-equipo-otro`}
-              required={required}
-              disabled={camposDeshabilitados}
-              placeholder="Nombre del equipo"
-              value={values.equipoOtroTexto}
-              onChange={(e) => onChange({ equipoOtroTexto: e.target.value })}
-              aria-label="Nombre del nuevo equipo"
-            />
-            <p className="text-xs text-muted-foreground">
-              Se añadirá al catálogo al guardar los cambios del minitramo.
-            </p>
-          </div>
+          <Input
+            id={`${idPrefix}-equipo-otro`}
+            required={required}
+            disabled={camposDeshabilitados}
+            placeholder="Nombre del equipo (registro antiguo)"
+            value={values.equipoOtroTexto}
+            onChange={(e) => onChange({ equipoOtroTexto: e.target.value })}
+            aria-label="Equipo en texto libre"
+          />
         ) : null}
       </div>
+
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-horas`}>Horas de trabajo (opcional)</Label>
         <Input
