@@ -5,16 +5,18 @@ import type { TramoPuntoAvance } from "@/src/lib/tramo-geometria"
 
 export const EQUIPO_OTRO_VALUE = "__otro__"
 
-/** Separador al guardar varios equipos en el campo texto `equipo`. */
 export const SEPARADOR_EQUIPOS_JORNADA = ", "
+
+export type FilaEquipoJornadaForm = {
+  equipoSeleccionId: string
+  horas: string
+}
 
 export type RegistrarJornadaFormState = {
   fecha: string
   metros: string
-  equiposSeleccionIds: string[]
-  /** Solo si alguna fila usa `EQUIPO_OTRO_VALUE` (registros antiguos sin catálogo). */
+  filasEquipo: FilaEquipoJornadaForm[]
   equipoOtroTexto: string
-  horas: string
   observaciones: string
 }
 
@@ -23,9 +25,8 @@ export function estadoInicialJornada(fechaIso?: string): RegistrarJornadaFormSta
   return {
     fecha: hoy,
     metros: "",
-    equiposSeleccionIds: [""],
+    filasEquipo: [{ equipoSeleccionId: "", horas: "" }],
     equipoOtroTexto: "",
-    horas: "",
     observaciones: "",
   }
 }
@@ -42,80 +43,109 @@ function resolverNombreFilaEquipo(
   return encontrado?.nombre.trim() ?? ""
 }
 
-/** Ids de catálogo elegidos (sin filas vacías ni duplicados). */
-export function equiposIdsEfectivosJornada(state: RegistrarJornadaFormState): string[] {
-  const vistos = new Set<string>()
-  const ids: string[] = []
-  for (const id of state.equiposSeleccionIds) {
-    const trimmed = id.trim()
-    if (!trimmed || vistos.has(trimmed)) continue
-    vistos.add(trimmed)
-    ids.push(trimmed)
-  }
-  return ids
+function parsearHorasFila(horas: string): number | null {
+  const trimmed = horas.trim()
+  if (!trimmed) return null
+  const num = Number(trimmed.replace(",", "."))
+  if (!Number.isFinite(num) || num < 0) return null
+  return num
 }
 
-export function resolverNombresEquiposJornada(
-  state: RegistrarJornadaFormState,
-  equipos: ProyectoEquipoMaquinaria[]
-): string[] {
-  return equiposIdsEfectivosJornada(state)
-    .map((id) => resolverNombreFilaEquipo(id, state.equipoOtroTexto, equipos))
-    .filter((nombre) => nombre.length > 0)
+/** Filas con equipo elegido (sin duplicados de catálogo). */
+export function filasEquipoEfectivasJornada(
+  state: RegistrarJornadaFormState
+): FilaEquipoJornadaForm[] {
+  const vistos = new Set<string>()
+  const filas: FilaEquipoJornadaForm[] = []
+  for (const fila of state.filasEquipo) {
+    const id = fila.equipoSeleccionId.trim()
+    if (!id || (id !== EQUIPO_OTRO_VALUE && vistos.has(id))) continue
+    if (id !== EQUIPO_OTRO_VALUE) vistos.add(id)
+    filas.push(fila)
+  }
+  return filas
+}
+
+export function equiposIdsEfectivosJornada(state: RegistrarJornadaFormState): string[] {
+  return filasEquipoEfectivasJornada(state).map((f) => f.equipoSeleccionId.trim())
 }
 
 export function validarJornadaFormState(
   state: RegistrarJornadaFormState,
   equipos: ProyectoEquipoMaquinaria[]
 ): string | null {
-  const ids = equiposIdsEfectivosJornada(state)
-  const nombres = resolverNombresEquiposJornada(state, equipos)
-  const metrosNum = Number(state.metros.replace(",", "."))
-
-  const idsSinVaciar = state.equiposSeleccionIds.map((id) => id.trim()).filter(Boolean)
+  const filas = filasEquipoEfectivasJornada(state)
+  const idsSinVaciar = state.filasEquipo
+    .map((f) => f.equipoSeleccionId.trim())
+    .filter(Boolean)
   if (idsSinVaciar.length !== new Set(idsSinVaciar).size) {
     return "No repita el mismo equipo en la jornada."
   }
 
-  if (!state.fecha || ids.length === 0 || nombres.length !== ids.length) {
+  const metrosNum = Number(state.metros.replace(",", "."))
+  if (!state.fecha || filas.length === 0) {
     return "Complete fecha y al menos un equipo de la jornada."
+  }
+
+  for (const fila of filas) {
+    const nombre = resolverNombreFilaEquipo(
+      fila.equipoSeleccionId,
+      state.equipoOtroTexto,
+      equipos
+    )
+    if (!nombre) {
+      return "Complete todos los equipos de la jornada."
+    }
+    if (fila.horas.trim() && parsearHorasFila(fila.horas) == null) {
+      return "Las horas de trabajo no son válidas en algún equipo."
+    }
   }
 
   if (!Number.isFinite(metrosNum) || metrosNum < 0) {
     return "Indique metros desazolvados válidos."
   }
 
-  const horasNum = state.horas.trim() ? Number(state.horas.replace(",", ".")) : null
-  if (horasNum != null && (!Number.isFinite(horasNum) || horasNum < 0)) {
-    return "Las horas de trabajo no son válidas."
-  }
-
   return null
 }
 
-export function jornadaInputDesdeFormState(
+export function jornadasInputDesdeFormState(
   state: RegistrarJornadaFormState,
   equipos: ProyectoEquipoMaquinaria[]
-): TramoRegistroMaquinariaInput | null {
+): TramoRegistroMaquinariaInput[] | null {
   const error = validarJornadaFormState(state, equipos)
   if (error) return null
 
   const metrosNum = Number(state.metros.replace(",", "."))
-  const horasNum = state.horas.trim() ? Number(state.horas.replace(",", ".")) : null
-  const ids = equiposIdsEfectivosJornada(state)
-  const nombres = resolverNombresEquiposJornada(state, equipos)
-  const equipoTexto = nombres.join(SEPARADOR_EQUIPOS_JORNADA)
+  const filas = filasEquipoEfectivasJornada(state)
+  const observaciones = state.observaciones.trim() || null
 
-  const equipoId = ids.length === 1 && ids[0] !== EQUIPO_OTRO_VALUE ? ids[0]! : null
+  return filas.map((fila, index) => {
+    const equipo = resolverNombreFilaEquipo(
+      fila.equipoSeleccionId,
+      state.equipoOtroTexto,
+      equipos
+    )
+    const equipoId =
+      fila.equipoSeleccionId === EQUIPO_OTRO_VALUE ? null : fila.equipoSeleccionId
 
-  return {
-    fecha: state.fecha,
-    metros_desasolados: metrosNum,
-    equipo: equipoTexto,
-    equipo_id: equipoId,
-    duracion_horas: horasNum,
-    observaciones: state.observaciones.trim() || null,
-  }
+    return {
+      fecha: state.fecha,
+      metros_desasolados: index === 0 ? metrosNum : 0,
+      equipo,
+      equipo_id: equipoId,
+      duracion_horas: parsearHorasFila(fila.horas),
+      observaciones: index === 0 ? observaciones : null,
+    }
+  })
+}
+
+/** @deprecated Use jornadasInputDesdeFormState */
+export function jornadaInputDesdeFormState(
+  state: RegistrarJornadaFormState,
+  equipos: ProyectoEquipoMaquinaria[]
+): TramoRegistroMaquinariaInput | null {
+  const lista = jornadasInputDesdeFormState(state, equipos)
+  return lista?.[0] ?? null
 }
 
 function fechaIsoDesdeCreatedAt(createdAt: string): string {
@@ -129,59 +159,99 @@ function nombresDesdeTextoEquipo(equipo: string): string[] {
     .filter(Boolean)
 }
 
-function idsDesdeRegistroEquipo(
+function idEquipoDesdeNombre(
+  nombre: string,
+  equipos: ProyectoEquipoMaquinaria[]
+): { id: string; otroTexto: string } {
+  const porNombre = equipos.find(
+    (e) => e.nombre.trim().toLowerCase() === nombre.toLowerCase()
+  )
+  if (porNombre) return { id: porNombre.id, otroTexto: "" }
+  return { id: EQUIPO_OTRO_VALUE, otroTexto: nombre }
+}
+
+function filasEquipoDesdeRegistroUnico(
   registro: TramoRegistroMaquinaria,
   equipos: ProyectoEquipoMaquinaria[]
-): { ids: string[]; equipoOtroTexto: string } {
+): { filas: FilaEquipoJornadaForm[]; equipoOtroTexto: string } {
+  const horasStr =
+    registro.duracion_horas != null ? String(registro.duracion_horas) : ""
+
   if (registro.equipo_id && equipos.some((e) => e.id === registro.equipo_id)) {
     const nombres = nombresDesdeTextoEquipo(registro.equipo)
     if (nombres.length <= 1) {
-      return { ids: [registro.equipo_id], equipoOtroTexto: "" }
+      return {
+        filas: [{ equipoSeleccionId: registro.equipo_id, horas: horasStr }],
+        equipoOtroTexto: "",
+      }
     }
   }
 
   const nombres = nombresDesdeTextoEquipo(registro.equipo)
   if (nombres.length === 0) {
-    return { ids: [""], equipoOtroTexto: "" }
+    return { filas: [{ equipoSeleccionId: "", horas: horasStr }], equipoOtroTexto: "" }
   }
 
-  const ids: string[] = []
   let equipoOtroTexto = ""
-  let usoOtro = false
-
-  for (const nombre of nombres) {
-    const porNombre = equipos.find(
-      (e) => e.nombre.trim().toLowerCase() === nombre.toLowerCase()
-    )
-    if (porNombre) {
-      ids.push(porNombre.id)
-    } else if (!usoOtro && nombres.length === 1) {
-      ids.push(EQUIPO_OTRO_VALUE)
+  const filas: FilaEquipoJornadaForm[] = nombres.map((nombre, index) => {
+    const { id, otroTexto } = idEquipoDesdeNombre(nombre, equipos)
+    if (id === EQUIPO_OTRO_VALUE && nombres.length === 1) {
       equipoOtroTexto = registro.equipo
-      usoOtro = true
-    } else {
-      ids.push(EQUIPO_OTRO_VALUE)
-      equipoOtroTexto = nombre
-      usoOtro = true
+    } else if (id === EQUIPO_OTRO_VALUE) {
+      equipoOtroTexto = otroTexto
     }
-  }
+    return {
+      equipoSeleccionId: id,
+      horas: index === 0 ? horasStr : "",
+    }
+  })
 
-  return { ids: ids.length > 0 ? ids : [""], equipoOtroTexto }
+  return { filas, equipoOtroTexto }
 }
 
 export function jornadaFormDesdeRegistro(
   registro: TramoRegistroMaquinaria,
   equipos: ProyectoEquipoMaquinaria[]
 ): RegistrarJornadaFormState {
-  const { ids, equipoOtroTexto } = idsDesdeRegistroEquipo(registro, equipos)
-
+  const { filas, equipoOtroTexto } = filasEquipoDesdeRegistroUnico(registro, equipos)
   return {
     fecha: registro.fecha,
     metros: String(registro.metros_desasolados),
-    equiposSeleccionIds: ids,
+    filasEquipo: filas,
     equipoOtroTexto,
-    horas: registro.duracion_horas != null ? String(registro.duracion_horas) : "",
     observaciones: registro.observaciones ?? "",
+  }
+}
+
+export function jornadaFormDesdeRegistros(
+  registros: TramoRegistroMaquinaria[],
+  equipos: ProyectoEquipoMaquinaria[]
+): RegistrarJornadaFormState {
+  if (registros.length === 0) return estadoInicialJornada()
+  if (registros.length === 1) {
+    return jornadaFormDesdeRegistro(registros[0]!, equipos)
+  }
+
+  const ordenados = [...registros].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const filas: FilaEquipoJornadaForm[] = ordenados.map((r) => {
+    const { filas: filaUnica, equipoOtroTexto } = filasEquipoDesdeRegistroUnico(r, equipos)
+    return {
+      equipoSeleccionId: filaUnica[0]?.equipoSeleccionId ?? "",
+      horas:
+        r.duracion_horas != null
+          ? String(r.duracion_horas)
+          : (filaUnica[0]?.horas ?? ""),
+    }
+  })
+
+  const conMetros = ordenados.find((r) => r.metros_desasolados > 0) ?? ordenados[0]!
+
+  return {
+    fecha: ordenados[0]!.fecha,
+    metros: String(conMetros.metros_desasolados),
+    filasEquipo: filas.length > 0 ? filas : [{ equipoSeleccionId: "", horas: "" }],
+    equipoOtroTexto: "",
+    observaciones: ordenados.find((r) => r.observaciones)?.observaciones ?? "",
   }
 }
 

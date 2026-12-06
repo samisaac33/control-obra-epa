@@ -24,7 +24,8 @@ import {
   equiposIdsEfectivosJornada,
   estadoInicialJornada,
   jornadaFormDesdeRegistro,
-  jornadaInputDesdeFormState,
+  jornadaFormDesdeRegistros,
+  jornadasInputDesdeFormState,
   type RegistrarJornadaFormState,
   validarJornadaFormState,
 } from "@/src/components/mapa/registrar-jornada-tramo-utils"
@@ -38,7 +39,7 @@ import {
   minitramosDesdePuntos,
 } from "@/src/lib/tramo-geometria"
 import {
-  cargarRegistroMaquinariaPorPuntoAvance,
+  cargarRegistrosMaquinariaPorPuntoAvance,
   cargarRegistrosMaquinariaTramo,
 } from "@/src/lib/tramo-maquinaria-historial"
 import {
@@ -68,9 +69,8 @@ export type ConfirmarPuntoPayload = {
   registro_foto_id?: string | null
   modo?: "nuevo" | "corregir" | "editar_minitramo"
   puntoId?: string
-  jornada?: TramoRegistroMaquinariaInput | null
-  registroJornadaId?: string
-  eliminarRegistroJornadaId?: string | null
+  jornadas?: TramoRegistroMaquinariaInput[] | null
+  eliminarJornadaPuntoAvanceId?: string | null
   puntoAvanceIdJornada?: string
   puntoEnlaceId?: string
 }
@@ -117,8 +117,7 @@ export function ConfirmarPuntoMinitramoModal({
   const [incluirJornada, setIncluirJornada] = useState(false)
   const [jornadaForm, setJornadaForm] = useState<RegistrarJornadaFormState>(() => estadoInicialJornada())
   const [equiposCatalogo, setEquiposCatalogo] = useState<ProyectoEquipoMaquinaria[]>([])
-  const [registroJornadaId, setRegistroJornadaId] = useState<string | undefined>()
-  const [registroJornadaIdInicial, setRegistroJornadaIdInicial] = useState<string | undefined>()
+  const [teniaJornadaInicial, setTeniaJornadaInicial] = useState(false)
   const [errorJornada, setErrorJornada] = useState<string | null>(null)
 
   useEffect(() => {
@@ -137,8 +136,7 @@ export function ConfirmarPuntoMinitramoModal({
     if (!open) {
       setIncluirJornada(false)
       setJornadaForm(estadoInicialJornada())
-      setRegistroJornadaId(undefined)
-      setRegistroJornadaIdInicial(undefined)
+      setTeniaJornadaInicial(false)
       setErrorJornada(null)
     }
   }, [open])
@@ -150,8 +148,7 @@ export function ConfirmarPuntoMinitramoModal({
       (modo === "corregir" || modo === "editar_minitramo") && Boolean(puntoId)
 
     if (!cargarJornadaExistente) {
-      setRegistroJornadaId(undefined)
-      setRegistroJornadaIdInicial(undefined)
+      setTeniaJornadaInicial(false)
       setIncluirJornada(false)
       setJornadaForm(estadoInicialJornada())
       return
@@ -168,10 +165,10 @@ export function ConfirmarPuntoMinitramoModal({
       setEquiposCatalogo(equipos)
 
       const puntoAvanceId = puntoId!
-      let registro = await cargarRegistroMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
+      let registros = await cargarRegistrosMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
 
-      if (!registro) {
-        const registros = await cargarRegistrosMaquinariaTramo(
+      if (registros.length === 0) {
+        const registrosTramo = await cargarRegistrosMaquinariaTramo(
           supabase,
           propuestaInicial.tramo.id
         )
@@ -185,26 +182,29 @@ export function ConfirmarPuntoMinitramoModal({
         )
         const minitramo = minitramos.find((m) => m.puntoFin.id === puntoAvanceId)
         if (minitramo) {
-          registro =
+          const legacy =
             buscarRegistroJornadaLegacyParaPunto(
               propuestaInicial.tramo,
               minitramo.puntoFin,
-              registros,
+              registrosTramo,
               minitramo.longitud_m
             ) ?? null
+          registros = legacy ? [legacy] : []
         }
       }
 
       if (cancelado) return
 
-      if (registro) {
-        setRegistroJornadaId(registro.id)
-        setRegistroJornadaIdInicial(registro.id)
+      if (registros.length > 0) {
+        setTeniaJornadaInicial(true)
         setIncluirJornada(true)
-        setJornadaForm(jornadaFormDesdeRegistro(registro, equipos))
+        setJornadaForm(
+          registros.length === 1
+            ? jornadaFormDesdeRegistro(registros[0]!, equipos)
+            : jornadaFormDesdeRegistros(registros, equipos)
+        )
       } else {
-        setRegistroJornadaId(undefined)
-        setRegistroJornadaIdInicial(undefined)
+        setTeniaJornadaInicial(false)
         setIncluirJornada(false)
         setJornadaForm(estadoInicialJornada())
       }
@@ -274,9 +274,6 @@ export function ConfirmarPuntoMinitramoModal({
     setIncluirJornada(checked)
     setErrorJornada(null)
     if (checked) {
-      if (registroJornadaIdInicial) {
-        setRegistroJornadaId(registroJornadaIdInicial)
-      }
       setJornadaForm((prev) => {
         if (prev.metros.trim() || equiposIdsEfectivosJornada(prev).length > 0) return prev
         const metrosSugeridos = sugerirMetrosJornada()
@@ -285,7 +282,7 @@ export function ConfirmarPuntoMinitramoModal({
           metros: metrosSugeridos,
         }
       })
-    } else if (!registroJornadaIdInicial) {
+    } else if (!teniaJornadaInicial) {
       setJornadaForm(estadoInicialJornada())
     }
   }
@@ -294,7 +291,7 @@ export function ConfirmarPuntoMinitramoModal({
     if (!propuesta) return
     setErrorJornada(null)
 
-    let jornada: TramoRegistroMaquinariaInput | null = null
+    let jornadas: TramoRegistroMaquinariaInput[] | null = null
     if (mostrarJornada && incluirJornada) {
       const equipos =
         equiposCatalogo.length > 0
@@ -307,19 +304,16 @@ export function ConfirmarPuntoMinitramoModal({
         setErrorJornada(validacion)
         return
       }
-      jornada = jornadaInputDesdeFormState(jornadaForm, equipos)
-      if (!jornada) {
+      jornadas = jornadasInputDesdeFormState(jornadaForm, equipos)
+      if (!jornadas || jornadas.length === 0) {
         setErrorJornada("Complete los datos de la jornada.")
         return
       }
     }
 
-    const registroIdParaActualizar =
-      incluirJornada && registroJornadaIdInicial ? registroJornadaIdInicial : registroJornadaId
-
-    const eliminarRegistroJornadaId =
-      mostrarJornada && !incluirJornada && registroJornadaIdInicial
-        ? registroJornadaIdInicial
+    const eliminarJornadaPuntoAvanceId =
+      mostrarJornada && !incluirJornada && teniaJornadaInicial && puntoId
+        ? puntoId
         : null
 
     await onConfirm({
@@ -331,9 +325,8 @@ export function ConfirmarPuntoMinitramoModal({
       registro_foto_id: registroFotoId,
       modo: esEditarMinitramo ? "editar_minitramo" : esCorreccion ? "corregir" : "nuevo",
       puntoId: esCorreccion ? puntoId : undefined,
-      jornada,
-      registroJornadaId: registroIdParaActualizar,
-      eliminarRegistroJornadaId,
+      jornadas,
+      eliminarJornadaPuntoAvanceId,
       puntoAvanceIdJornada: esCorreccion ? puntoId : undefined,
       puntoEnlaceId: propuesta.puntoEnlaceId,
     })

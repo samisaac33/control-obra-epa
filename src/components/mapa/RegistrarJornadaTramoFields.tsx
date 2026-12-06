@@ -18,6 +18,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import {
   EQUIPO_OTRO_VALUE,
+  type FilaEquipoJornadaForm,
   type RegistrarJornadaFormState,
 } from "@/src/components/mapa/registrar-jornada-tramo-utils"
 import { useEsViewportMovil } from "@/src/hooks/useEsViewportMovil"
@@ -44,7 +45,7 @@ type FilaEquipoProps = {
   idPrefix: string
   index: number
   totalFilas: number
-  value: string
+  fila: FilaEquipoJornadaForm
   equiposCatalogo: ProyectoEquipoMaquinaria[]
   cargandoEquipos: boolean
   disabled: boolean
@@ -52,7 +53,7 @@ type FilaEquipoProps = {
   usarSelectNativo: boolean
   selectContentZIndexClass: string
   idsElegidosEnOtrasFilas: Set<string>
-  onChangeValue: (value: string) => void
+  onChangeFila: (patch: Partial<FilaEquipoJornadaForm>) => void
   onQuitar: () => void
 }
 
@@ -60,7 +61,7 @@ function FilaEquipoSelect({
   idPrefix,
   index,
   totalFilas,
-  value,
+  fila,
   equiposCatalogo,
   cargandoEquipos,
   disabled,
@@ -68,37 +69,39 @@ function FilaEquipoSelect({
   usarSelectNativo,
   selectContentZIndexClass,
   idsElegidosEnOtrasFilas,
-  onChangeValue,
+  onChangeFila,
   onQuitar,
 }: FilaEquipoProps) {
   const selectId = `${idPrefix}-equipo-${index}`
+  const horasId = `${idPrefix}-horas-${index}`
   const etiquetaFila =
     totalFilas > 1 ? `Equipo / maquinaria ${index + 1}` : "Equipo / maquinaria"
 
   const opciones = equiposCatalogo.filter(
-    (item) => item.id === value || !idsElegidosEnOtrasFilas.has(item.id)
+    (item) => item.id === fila.equipoSeleccionId || !idsElegidosEnOtrasFilas.has(item.id)
   )
 
   return (
     <div className="flex items-start gap-2">
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <Label htmlFor={selectId} className={cn(index > 0 && "sr-only")}>
-          {index === 0 ? etiquetaFila : `Equipo ${index + 1}`}
-        </Label>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={selectId} className={cn(index > 0 && totalFilas > 1 && "sr-only")}>
+            {index === 0 ? etiquetaFila : `Equipo ${index + 1}`}
+          </Label>
         {usarSelectNativo ? (
           <select
             id={selectId}
             required={required && index === 0}
             disabled={disabled}
-            value={value}
-            onChange={(event) => onChangeValue(event.target.value)}
+            value={fila.equipoSeleccionId}
+            onChange={(event) => onChangeFila({ equipoSeleccionId: event.target.value })}
             className={cn(
               "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none",
               "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
               "disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
             )}
           >
-            <option value="" disabled={value !== ""}>
+            <option value="" disabled={fila.equipoSeleccionId !== ""}>
               {cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
             </option>
             {opciones.map((item) => (
@@ -106,12 +109,16 @@ function FilaEquipoSelect({
                 {item.nombre}
               </option>
             ))}
-            {value === EQUIPO_OTRO_VALUE ? (
+            {fila.equipoSeleccionId === EQUIPO_OTRO_VALUE ? (
               <option value={EQUIPO_OTRO_VALUE}>Otro (texto libre)…</option>
             ) : null}
           </select>
         ) : (
-          <Select value={value || undefined} onValueChange={onChangeValue} disabled={disabled}>
+          <Select
+            value={fila.equipoSeleccionId || undefined}
+            onValueChange={(value) => onChangeFila({ equipoSeleccionId: value })}
+            disabled={disabled}
+          >
             <SelectTrigger id={selectId} className="h-10 w-full">
               <SelectValue
                 placeholder={cargandoEquipos ? "Cargando equipos…" : "Seleccione un equipo"}
@@ -130,19 +137,32 @@ function FilaEquipoSelect({
                   {item.nombre}
                 </SelectItem>
               ))}
-              {value === EQUIPO_OTRO_VALUE ? (
+              {fila.equipoSeleccionId === EQUIPO_OTRO_VALUE ? (
                 <SelectItem value={EQUIPO_OTRO_VALUE}>Otro (texto libre)…</SelectItem>
               ) : null}
             </SelectContent>
           </Select>
         )}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={horasId}>Horas de trabajo (opcional)</Label>
+          <Input
+            id={horasId}
+            type="number"
+            min={0}
+            step={0.5}
+            disabled={disabled}
+            value={fila.horas}
+            onChange={(e) => onChangeFila({ horas: e.target.value })}
+          />
+        </div>
       </div>
       {totalFilas > 1 ? (
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="mt-7 shrink-0 text-muted-foreground"
+          className="mt-1 shrink-0 self-center text-muted-foreground"
           disabled={disabled}
           onClick={onQuitar}
           aria-label={`Quitar equipo ${index + 1}`}
@@ -195,31 +215,38 @@ export function RegistrarJornadaTramoFields({
     }
   }, [equiposCatalogoProp, proyectoId, supabase, onEquiposCatalogoChange])
 
-  const filas = values.equiposSeleccionIds.length > 0 ? values.equiposSeleccionIds : [""]
-  const mostrarEquipoOtro = values.equiposSeleccionIds.includes(EQUIPO_OTRO_VALUE)
+  const filas =
+    values.filasEquipo.length > 0
+      ? values.filasEquipo
+      : [{ equipoSeleccionId: "", horas: "" }]
+  const mostrarEquipoOtro = filas.some((f) => f.equipoSeleccionId === EQUIPO_OTRO_VALUE)
   const camposDeshabilitados = disabled || cargandoEquipos
 
   const idsCatalogoElegidos = new Set(
-    filas.filter((id) => id.trim() && id !== EQUIPO_OTRO_VALUE)
+    filas.map((f) => f.equipoSeleccionId.trim()).filter((id) => id && id !== EQUIPO_OTRO_VALUE)
   )
   const puedeAnadirOtraFila = equiposCatalogo.some((e) => !idsCatalogoElegidos.has(e.id))
 
-  function actualizarFila(index: number, equipoId: string) {
-    const siguientes = [...filas]
-    siguientes[index] = equipoId
+  function actualizarFila(index: number, patch: Partial<FilaEquipoJornadaForm>) {
+    const siguientes = filas.map((fila, i) => (i === index ? { ...fila, ...patch } : fila))
+    const limpiarOtro =
+      patch.equipoSeleccionId != null && patch.equipoSeleccionId !== EQUIPO_OTRO_VALUE
     onChange({
-      equiposSeleccionIds: siguientes,
-      equipoOtroTexto: equipoId === EQUIPO_OTRO_VALUE ? values.equipoOtroTexto : "",
+      filasEquipo: siguientes,
+      ...(limpiarOtro ? { equipoOtroTexto: "" } : {}),
     })
   }
 
   function quitarFila(index: number) {
     const siguientes = filas.filter((_, i) => i !== index)
-    onChange({ equiposSeleccionIds: siguientes.length > 0 ? siguientes : [""] })
+    onChange({
+      filasEquipo:
+        siguientes.length > 0 ? siguientes : [{ equipoSeleccionId: "", horas: "" }],
+    })
   }
 
   function anadirFilaEquipo() {
-    onChange({ equiposSeleccionIds: [...filas, ""] })
+    onChange({ filasEquipo: [...filas, { equipoSeleccionId: "", horas: "" }] })
   }
 
   return (
@@ -269,9 +296,11 @@ export function RegistrarJornadaTramoFields({
         </div>
 
         <div className="space-y-2">
-          {filas.map((equipoId, index) => {
+          {filas.map((fila, index) => {
             const idsEnOtrasFilas = new Set(
-              filas.filter((id, i) => i !== index && id && id !== EQUIPO_OTRO_VALUE)
+              filas
+                .filter((f, i) => i !== index && f.equipoSeleccionId && f.equipoSeleccionId !== EQUIPO_OTRO_VALUE)
+                .map((f) => f.equipoSeleccionId)
             )
             return (
               <FilaEquipoSelect
@@ -279,7 +308,7 @@ export function RegistrarJornadaTramoFields({
                 idPrefix={idPrefix}
                 index={index}
                 totalFilas={filas.length}
-                value={equipoId}
+                fila={fila}
                 equiposCatalogo={equiposCatalogo}
                 cargandoEquipos={cargandoEquipos}
                 disabled={camposDeshabilitados}
@@ -287,7 +316,7 @@ export function RegistrarJornadaTramoFields({
                 usarSelectNativo={usarSelectNativoEquipo}
                 selectContentZIndexClass={selectContentZIndexClass}
                 idsElegidosEnOtrasFilas={idsEnOtrasFilas}
-                onChangeValue={(value) => actualizarFila(index, value)}
+                onChangeFila={(patch) => actualizarFila(index, patch)}
                 onQuitar={() => quitarFila(index)}
               />
             )
@@ -320,18 +349,6 @@ export function RegistrarJornadaTramoFields({
         ) : null}
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-horas`}>Horas de trabajo (opcional)</Label>
-        <Input
-          id={`${idPrefix}-horas`}
-          type="number"
-          min={0}
-          step={0.5}
-          disabled={camposDeshabilitados}
-          value={values.horas}
-          onChange={(e) => onChange({ horas: e.target.value })}
-        />
-      </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-obs`}>Observaciones (opcional)</Label>
         <Textarea

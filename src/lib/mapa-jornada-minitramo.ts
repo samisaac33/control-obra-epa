@@ -83,17 +83,22 @@ export function idsRegistrosMaquinariaCanonicosPorMinitramo(
     const minitramos = minitramosDesdePuntos(puntos, tramo.id, tramo)
     const registrosUsados = new Set<string>()
     for (const mt of minitramos) {
-      let registro =
-        regsTramo.find((r) => r.punto_avance_id === mt.puntoFin.id) ?? null
-      if (!registro) {
-        registro =
-          buscarRegistroJornadaLegacyParaPunto(
-            mt.puntoFin,
-            regsTramo,
-            mt.longitud_m,
-            registrosUsados
-          ) ?? null
+      const porPunto = regsTramo.filter((r) => r.punto_avance_id === mt.puntoFin.id)
+      if (porPunto.length > 0) {
+        for (const registro of porPunto) {
+          registrosUsados.add(registro.id)
+          ids.add(registro.id)
+        }
+        continue
       }
+
+      const registro =
+        buscarRegistroJornadaLegacyParaPunto(
+          mt.puntoFin,
+          regsTramo,
+          mt.longitud_m,
+          registrosUsados
+        ) ?? null
       if (!registro) continue
       registrosUsados.add(registro.id)
       ids.add(registro.id)
@@ -162,25 +167,39 @@ export function indiceJornadaMinitramoPorPuntoFin(
     const minitramos = minitramosDesdePuntos(puntos, tramo.id, tramo)
     const registrosUsados = new Set<string>()
     for (const mt of minitramos) {
-      let registro =
-        regsTramo.find((r) => r.punto_avance_id === mt.puntoFin.id) ?? null
-      if (!registro) {
-        registro =
+      let registrosPunto = regsTramo.filter((r) => r.punto_avance_id === mt.puntoFin.id)
+      if (registrosPunto.length === 0) {
+        const legacy =
           buscarRegistroJornadaLegacyParaPunto(
             mt.puntoFin,
             regsTramo,
             mt.longitud_m,
             registrosUsados
           ) ?? null
+        if (!legacy) continue
+        registrosPunto = [legacy]
       }
-      if (!registro) continue
-      registrosUsados.add(registro.id)
+
+      for (const registro of registrosPunto) {
+        registrosUsados.add(registro.id)
+      }
+
+      const equipoNombre = registrosPunto
+        .map((r) => nombreEquipoParaMostrar(r, equiposPorId))
+        .filter(Boolean)
+        .join(", ")
+
+      let totalHoras: number | null = null
+      for (const r of registrosPunto) {
+        if (r.duracion_horas == null) continue
+        totalHoras = (totalHoras ?? 0) + r.duracion_horas
+      }
 
       indice.set(mt.puntoFin.id, {
-        fecha: registro.fecha.slice(0, 10),
+        fecha: registrosPunto[0]!.fecha.slice(0, 10),
         metros_desasolados: mt.longitud_m,
-        equipoNombre: nombreEquipoParaMostrar(registro, equiposPorId),
-        duracion_horas: registro.duracion_horas,
+        equipoNombre,
+        duracion_horas: totalHoras,
       })
     }
   }
