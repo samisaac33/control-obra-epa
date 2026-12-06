@@ -96,19 +96,38 @@ export async function cargarRegistrosMaquinariaTramo(
   return (data ?? []).map((row) => normalizar(row as Record<string, unknown>))
 }
 
-export async function cargarRegistroMaquinariaPorPuntoAvance(
+export async function cargarRegistrosMaquinariaPorPuntoAvance(
   supabase: SupabaseClient,
   puntoAvanceId: string
-): Promise<TramoRegistroMaquinaria | null> {
+): Promise<TramoRegistroMaquinaria[]> {
   const { data, error } = await supabase
     .from("tramo_registros_maquinaria")
     .select("*")
     .eq("punto_avance_id", puntoAvanceId)
-    .maybeSingle()
+    .order("created_at", { ascending: true })
 
   if (error) throw new Error(error.message)
-  if (!data) return null
-  return normalizar(data as Record<string, unknown>)
+  return (data ?? []).map((row) => normalizar(row as Record<string, unknown>))
+}
+
+export async function cargarRegistroMaquinariaPorPuntoAvance(
+  supabase: SupabaseClient,
+  puntoAvanceId: string
+): Promise<TramoRegistroMaquinaria | null> {
+  const registros = await cargarRegistrosMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
+  return registros[0] ?? null
+}
+
+export async function eliminarRegistrosMaquinariaPorPuntoAvance(
+  supabase: SupabaseClient,
+  puntoAvanceId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("tramo_registros_maquinaria")
+    .delete()
+    .eq("punto_avance_id", puntoAvanceId)
+
+  if (error) throw new Error(error.message)
 }
 
 export async function crearRegistroMaquinariaTramo(
@@ -179,30 +198,46 @@ export async function actualizarRegistroMaquinariaTramo(
   if (error) throw new Error(error.message)
 }
 
+export async function guardarJornadasMinitramo(
+  supabase: SupabaseClient,
+  tramoId: string,
+  puntoAvanceId: string,
+  inputs: TramoRegistroMaquinariaInput[]
+): Promise<void> {
+  if (inputs.length === 0) {
+    await eliminarRegistrosMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
+    return
+  }
+
+  const existentes = await cargarRegistrosMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
+
+  for (let i = 0; i < inputs.length; i++) {
+    const input = inputs[i]!
+    const existente = existentes[i]
+    if (existente) {
+      await actualizarRegistroMaquinariaTramo(supabase, existente.id, input, {
+        punto_avance_id: puntoAvanceId,
+      })
+    } else {
+      await crearRegistroMaquinariaTramo(supabase, tramoId, input, {
+        punto_avance_id: puntoAvanceId,
+      })
+    }
+  }
+
+  for (let i = inputs.length; i < existentes.length; i++) {
+    await eliminarRegistroMaquinariaTramo(supabase, existentes[i]!.id)
+  }
+}
+
 export async function guardarJornadaMinitramo(
   supabase: SupabaseClient,
   tramoId: string,
   puntoAvanceId: string,
   input: TramoRegistroMaquinariaInput,
-  registroExistenteId?: string | null
+  _registroExistenteId?: string | null
 ): Promise<void> {
-  let registroId = registroExistenteId ?? null
-
-  if (!registroId) {
-    const porPunto = await cargarRegistroMaquinariaPorPuntoAvance(supabase, puntoAvanceId)
-    registroId = porPunto?.id ?? null
-  }
-
-  if (registroId) {
-    await actualizarRegistroMaquinariaTramo(supabase, registroId, input, {
-      punto_avance_id: puntoAvanceId,
-    })
-    return
-  }
-
-  await crearRegistroMaquinariaTramo(supabase, tramoId, input, {
-    punto_avance_id: puntoAvanceId,
-  })
+  await guardarJornadasMinitramo(supabase, tramoId, puntoAvanceId, [input])
 }
 
 export async function propagarRenombreEquipoEnHistorialTramo(

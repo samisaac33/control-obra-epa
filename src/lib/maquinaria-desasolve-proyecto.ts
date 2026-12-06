@@ -66,6 +66,7 @@ function metrosDesasoladosEfectivosJornada(
 ): number {
   if (jornada.punto_avance_id) {
     if (terminadoPorPuntoFin.get(jornada.punto_avance_id) !== true) return 0
+    if (jornada.metros_desasolados <= 0) return 0
     const longitudGps = longitudPorPuntoFin.get(jornada.punto_avance_id)
     if (longitudGps != null && longitudGps > 0) return longitudGps
   }

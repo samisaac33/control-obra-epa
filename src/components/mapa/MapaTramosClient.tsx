@@ -81,8 +81,9 @@ import {
 import { cargarEquiposMaquinariaProyecto } from "@/src/lib/proyecto-equipos-maquinaria"
 import {
   crearIncidenciaTramo,
+  eliminarRegistrosMaquinariaPorPuntoAvance,
   eliminarRegistroMaquinariaTramo,
-  guardarJornadaMinitramo,
+  guardarJornadasMinitramo,
 } from "@/src/lib/tramo-maquinaria-historial"
 import { rutaObra } from "@/src/lib/rutas-proyecto"
 import { proyectoTieneModulo } from "@/src/data/proyectos/catalog"
@@ -512,9 +513,12 @@ export function MapaTramosClient() {
         nuevoPuntoIdConfirmado ??
         null
 
-      if (payload.eliminarRegistroJornadaId) {
+      if (payload.eliminarJornadaPuntoAvanceId) {
         try {
-          await eliminarRegistroMaquinariaTramo(supabase, payload.eliminarRegistroJornadaId)
+          await eliminarRegistrosMaquinariaPorPuntoAvance(
+            supabase,
+            payload.eliminarJornadaPuntoAvanceId
+          )
         } catch (jornadaErr) {
           await cargarDatos()
           const prefijoGuardado =
@@ -533,14 +537,13 @@ export function MapaTramosClient() {
           setPuntosRefreshKey((k) => k + 1)
           return
         }
-      } else if (payload.jornada && puntoJornada) {
+      } else if (payload.jornadas?.length && puntoJornada) {
         try {
-          await guardarJornadaMinitramo(
+          await guardarJornadasMinitramo(
             supabase,
             payload.tramo.id,
             puntoJornada,
-            payload.jornada,
-            payload.registroJornadaId
+            payload.jornadas
           )
         } catch (jornadaErr) {
           await cargarDatos()
