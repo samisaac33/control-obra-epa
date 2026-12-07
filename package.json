@@ -32,6 +32,7 @@
     "test:auditoria-volumetrica": "tsx scripts/test-auditoria-volumetrica.ts",
     "generate:abscisas": "tsx scripts/generate-canal-abscisas.ts",
     "generate:abscisas:dry-run": "tsx scripts/generate-canal-abscisas.ts --dry-run",
+    "generate:comunicacion-instagram": "tsx scripts/generate-comunicacion-instagram.ts",
     "postinstall": "node scripts/patch-hyphenate.mjs"
   },
   "dependencies": {
