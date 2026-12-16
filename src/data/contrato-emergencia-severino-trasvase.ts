@@ -14,10 +14,14 @@ export const WATERMARK_PROYECTO_LINEA = `PROYECTO: EMERGENCIA SEVERINO Y TRASVAS
 
 export const RADIO_DESALOJO_MAX_KM = 5.0
 
-export const PLAZO_CALENDARIO_DIAS = 60
+/** Plazo hasta cierre planilla 2 inclusive (26-oct-2026 → 16-dic-2026). */
+export const PLAZO_CALENDARIO_DIAS = 52
 
 /** Inicio del plazo contractual (autorización de obra). */
 export const FECHA_INICIO_PLAZO_EJECUCION = "2026-10-26"
+
+/** Último día del período de medición planilla 2. */
+export const FECHA_FIN_PLANILLA_2_EJECUCION = "2026-12-16"
 
 /** Anticipo del 35 % devengado antes del inicio de obra. */
 export const FECHA_PAGO_ANTICIPO = "2026-10-23"
