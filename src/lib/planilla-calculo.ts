@@ -1,4 +1,7 @@
-import { PLAZO_CALENDARIO_DIAS } from "@/src/data/contrato-emergencia-severino-trasvase"
+import {
+  FECHA_FIN_PLANILLA_2_EJECUCION,
+  PLAZO_CALENDARIO_DIAS,
+} from "@/src/data/contrato-emergencia-severino-trasvase"
 import type {
   PlanillaAnalisisIntegral,
   PlanillaPeriodo,
@@ -29,7 +32,10 @@ export function calcularPeriodosPlanilla(
 
   const finPlanilla1 = addDaysIso(inicio, diasPlanilla - 1)
   const inicioPlanilla2 = addDaysIso(finPlanilla1, 1)
-  const finPlazo = addDaysIso(inicio, plazo - 1)
+  const finPlazoCalc = addDaysIso(inicio, plazo - 1)
+  const finPlanilla2 = FECHA_FIN_PLANILLA_2_EJECUCION
+  const finPlazo =
+    finPlanilla2 >= inicioPlanilla2 && finPlanilla2 <= finPlazoCalc ? finPlanilla2 : finPlazoCalc
 
   const periodo1: PlanillaPeriodo = {
     numero: 1,
@@ -57,7 +63,7 @@ export function analisisIntegralPlanilla(
   resumenContractual: string
 ): PlanillaAnalisisIntegral {
   const periodos = calcularPeriodosPlanilla(config)
-  const finPlazo = addDaysIso(config.fecha_inicio_plazo, config.plazo_dias - 1)
+  const finPlazo = periodos[periodos.length - 1]?.fecha_fin ?? addDaysIso(config.fecha_inicio_plazo, config.plazo_dias - 1)
 
   return {
     fecha_inicio_plazo: config.fecha_inicio_plazo,
