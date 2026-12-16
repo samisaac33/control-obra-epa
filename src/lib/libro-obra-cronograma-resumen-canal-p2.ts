@@ -5,10 +5,8 @@ import {
   TENDIDO_TRASVASE_PLANILLA_2_M3,
 } from "@/src/data/planilla/libro-obra-resumen-canal-planilla-2"
 import type { FrenteDesazolveVae } from "@/src/data/planilla/canales-desazolve-tramos-vae"
-import {
-  cronogramaLibroObraResumenCanalDesdeIntervenciones,
-  type DiaCronogramaFrente,
-} from "@/src/lib/libro-obra-cronograma-resumen-canal-p1"
+import type { DiaCronogramaFrente } from "@/src/lib/libro-obra-cronograma-frente"
+import { cronogramaLibroObraResumenCanalDesdeIntervenciones } from "@/src/lib/libro-obra-cronograma-resumen-canal-p1"
 
 /** Mismas intervenciones MAP que P1; cierra saldo medido en SABANA (no tramos VAE nuevos). */
 export function cronogramaLibroObraResumenCanalPlanilla2(
