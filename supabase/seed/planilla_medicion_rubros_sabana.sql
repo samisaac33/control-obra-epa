@@ -18,7 +18,7 @@ insert into public.planilla_medicion_rubros (
   ('desasolve-canales', 1, 6, 54554.9, 0, 'SABANA P2: acum. anterior rub. 6'),
   ('desasolve-canales', 1, 7, 0, 0, 'SABANA'),
   ('desasolve-canales', 1, 8, 0, 0, 'SABANA'),
-  -- Planilla 2 (período 25-nov – 16-dic-2026)
+  -- Planilla 2 (período 26-nov – 16-dic-2026)
   ('desasolve-canales', 2, 1, 34.48, 36.38, 'SABANA planilla 2 final'),
   ('desasolve-canales', 2, 2, 315657, 447697.52, 'SABANA planilla 2 final'),
   ('desasolve-canales', 2, 3, 30040, 40118.15, 'SABANA planilla 2 final'),

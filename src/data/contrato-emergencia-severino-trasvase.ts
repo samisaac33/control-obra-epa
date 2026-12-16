@@ -20,6 +20,9 @@ export const PLAZO_CALENDARIO_DIAS = 52
 /** Inicio del plazo contractual (autorización de obra). */
 export const FECHA_INICIO_PLAZO_EJECUCION = "2026-10-26"
 
+/** Primer día del período de medición planilla 2 (día siguiente al cierre administrativo de P1). */
+export const FECHA_INICIO_PLANILLA_2_EJECUCION = "2026-11-26"
+
 /** Último día del período de medición planilla 2. */
 export const FECHA_FIN_PLANILLA_2_EJECUCION = "2026-12-16"
 

@@ -1,5 +1,6 @@
 import {
   FECHA_FIN_PLANILLA_2_EJECUCION,
+  FECHA_INICIO_PLANILLA_2_EJECUCION,
   PLAZO_CALENDARIO_DIAS,
 } from "@/src/data/contrato-emergencia-severino-trasvase"
 import type {
@@ -31,7 +32,7 @@ export function calcularPeriodosPlanilla(
   const inicio = config.fecha_inicio_plazo
 
   const finPlanilla1 = addDaysIso(inicio, diasPlanilla - 1)
-  const inicioPlanilla2 = addDaysIso(finPlanilla1, 1)
+  const inicioPlanilla2 = FECHA_INICIO_PLANILLA_2_EJECUCION
   const finPlazoCalc = addDaysIso(inicio, plazo - 1)
   const finPlanilla2 = FECHA_FIN_PLANILLA_2_EJECUCION
   const finPlazo =
