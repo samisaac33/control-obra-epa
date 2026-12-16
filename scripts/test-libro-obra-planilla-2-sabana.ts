@@ -30,8 +30,8 @@ const config = {
 
 const periodo = periodoPorNumero(config, 2)!
 assert.ok(periodo)
-assert.equal(periodo.fecha_inicio, "2026-11-26")
-assert.equal(periodo.fecha_fin, "2026-12-25")
+assert.equal(periodo.fecha_inicio, "2026-11-25")
+assert.equal(periodo.fecha_fin, "2026-12-24")
 
 const req = calcularRequerimientoPago(
   presupuestoDesasolveEmergencia,
@@ -112,12 +112,13 @@ const entradas = consolidarLibroObraPeriodoPlanillaConsolidado(
 )
 assert.ok(entradas.length >= 25, "libro P2 con producción casi diaria")
 
-const hitosSev = hitosSeverinoPorFechaPlanilla(periodo, 2)
+const hitosSev = hitosSeverinoPorFechaPlanilla(periodo, 2, config)
 assert.equal(hitosSev.size, 4, "Severino P2: cierre 9–15 + hitos 16–18")
 const eInicio = entradas.find((e) => e.fecha === periodo.fecha_inicio)
 const textoSevInicio = eInicio?.formatoEpa?.bloqueSeverino?.trabajosRealizados ?? ""
 assert.ok(
-  textoSevInicio.includes("Rub. 9") && textoSevInicio.includes("planilla 1"),
+  textoSevInicio.includes("Rub. 9") &&
+    textoSevInicio.includes("26-oct–24-nov-2026"),
   "primer día P2 amarra liquidación 9–15 con obra P1"
 )
 assert.ok(!/sabana/i.test(textoSevInicio), "libro sin mención SABANA")

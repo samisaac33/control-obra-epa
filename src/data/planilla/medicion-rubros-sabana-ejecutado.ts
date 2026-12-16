@@ -2,7 +2,7 @@ import type { MedicionRubroGuardada } from "@/src/lib/planilla-requerimiento-pag
 
 /**
  * Mediciones ejecutadas — Planilla de avance N° 2 FINAL (SABANA.pdf / PLANILLA 2 STH.xlsx).
- * Fuente contractual: orden de cambio + liquidación Consorcio STH, período P2: 26-nov–25-dic-2026.
+ * Fuente contractual: orden de cambio + liquidación Consorcio STH, período P2: 25-nov–24-dic-2026.
  */
 
 export const FUENTE_MEDICION_SABANA = "SABANA planilla 2 final EPA-EPA-2026-00134-RES-001"

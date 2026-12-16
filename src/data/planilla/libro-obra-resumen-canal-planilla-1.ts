@@ -1,6 +1,6 @@
 /**
  * Medición Planilla 1 — pestaña «resumen canal (2)», RESUMEN DE CANTIDADES EPA2.
- * Período: 27-oct-2026 – 25-nov-2026.
+ * Período: 26-oct-2026 – 24-nov-2026.
  */
 
 import type { FrenteDesazolveVae } from "@/src/data/planilla/canales-desazolve-tramos-vae"
@@ -57,8 +57,8 @@ export const VOLUMEN_DESAZOLVE_SAN_ANTONIO_PLANILLA_1 = INTERVENCION_SAN_ANTONIO
 export const DESALOJO_M3_PLANILLA_1_TRASVASE = 40_000
 export const TENDIDO_M3_PLANILLA_1_TRASVASE = 40_000
 
-export const FECHA_INICIO_PLANILLA_1_RESUMEN_CANAL = "2026-10-27"
-export const FECHA_FIN_PLANILLA_1_RESUMEN_CANAL = "2026-11-25"
+export const FECHA_INICIO_PLANILLA_1_RESUMEN_CANAL = "2026-10-26"
+export const FECHA_FIN_PLANILLA_1_RESUMEN_CANAL = "2026-11-24"
 
 export function esPeriodoPlanilla1ResumenCanal(desde: string, hasta: string): boolean {
   return desde === FECHA_INICIO_PLANILLA_1_RESUMEN_CANAL && hasta === FECHA_FIN_PLANILLA_1_RESUMEN_CANAL
