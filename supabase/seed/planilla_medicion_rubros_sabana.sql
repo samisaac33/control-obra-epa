@@ -9,7 +9,7 @@ insert into public.planilla_medicion_rubros (
   cantidad_acumulada_anterior,
   observaciones
 ) values
-  -- Planilla 1 (período 27-oct – 25-nov-2026)
+  -- Planilla 1 (período 26-oct – 24-nov-2026)
   ('desasolve-canales', 1, 1, 36.38, 0, 'SABANA P2: acum. anterior rub. 1'),
   ('desasolve-canales', 1, 2, 447697.52, 0, 'SABANA P2: acum. anterior rub. 2'),
   ('desasolve-canales', 1, 3, 40118.15, 0, 'SABANA P2: acum. anterior rub. 3'),

@@ -26,9 +26,9 @@ export const TRAMOS_TRASVASE_PARALELOS_POR_DIA = 5
 
 /** Solo estos 3 días San Antonio trabaja con 1 excavadora (resto del período: 2). */
 export const FECHAS_SAN_ANTONIO_UNA_EXCAVADORA = new Set([
+  "2026-11-22",
   "2026-11-23",
   "2026-11-24",
-  "2026-11-25",
 ])
 
 type EstadoIntervencion = {

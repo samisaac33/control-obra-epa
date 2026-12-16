@@ -5,8 +5,15 @@ import {
   nombreCompletoPersonal,
   residenteObraElectrica,
 } from "@/src/data/planilla/personal-tecnico-contratista"
-import type { PlanillaNumero, PlanillaPeriodo } from "@/src/data/planilla/types"
+import type {
+  PlanillaNumero,
+  PlanillaPeriodo,
+  ProyectoPlanillaConfig,
+} from "@/src/data/planilla/types"
+import { etiquetaRangoPlanillaLegible, periodoPorNumero } from "@/src/lib/planilla-calculo"
 import { fechasCalendarioInclusive } from "@/src/lib/libro-obra"
+
+const PLACEHOLDER_PERIODO_PLANILLA_1 = "{{PERIODO_PLANILLA_1}}"
 
 /** Hito Severino en una fecha concreta (no producción diaria continua). */
 export type HitoSeverinoLibroObra = {
@@ -79,7 +86,7 @@ const HITOS_OFFSET_PLANILLA_2: Array<{ offset: number } & HitoSeverinoLibroObra>
     rubros: [9, 10, 11, 12, 13, 14, 15],
     lineas: [
       "Reconocimiento de medición planilla 2 y cierre documental de la cadena Severino (transformador).",
-      "Los rubros 9 a 15 se ejecutaron y constan en el libro de obra y anexos de la planilla 1 (27-oct–25-nov-2026): pruebas iniciales, aceite, termovacío, apertura de tapa, inspección interna y ajustes mecánicos.",
+      `Los rubros 9 a 15 se ejecutaron y constan en el libro de obra y anexos de la planilla 1 (${PLACEHOLDER_PERIODO_PLANILLA_1}): pruebas iniciales, aceite, termovacío, apertura de tapa, inspección interna y ajustes mecánicos.`,
       "En esta planilla se liquida ítem global (glb) cada rubro 9–15 sin repetir actividad en campo; soporte: protocolos TTR/Megger, informes de laboratorio y registro fotográfico de la subestación.",
     ],
   },
@@ -104,6 +111,19 @@ const HITOS_OFFSET_PLANILLA_2: Array<{ offset: number } & HitoSeverinoLibroObra>
 
 function hitosPorPlanilla(planillaNumero: PlanillaNumero): Array<{ offset: number } & HitoSeverinoLibroObra> {
   return planillaNumero === 1 ? HITOS_OFFSET_PLANILLA_1 : HITOS_OFFSET_PLANILLA_2
+}
+
+function expandirPlaceholdersHito(
+  hito: HitoSeverinoLibroObra,
+  etiquetaPeriodoPlanilla1: string | null
+): HitoSeverinoLibroObra {
+  if (!etiquetaPeriodoPlanilla1) return hito
+  return {
+    ...hito,
+    lineas: hito.lineas.map((l) =>
+      l.replace(PLACEHOLDER_PERIODO_PLANILLA_1, etiquetaPeriodoPlanilla1)
+    ),
+  }
 }
 
 function detalleRubro(rubros: Rubro[], rubroId: number): string {
@@ -135,14 +155,24 @@ export function textoTrabajosSeverinoProgramatico(
 /** Mapa fecha ISO → hito Severino (solo fechas seleccionadas del periodo). */
 export function hitosSeverinoPorFechaPlanilla(
   periodo: PlanillaPeriodo,
-  planillaNumero: PlanillaNumero
+  planillaNumero: PlanillaNumero,
+  config?: Pick<ProyectoPlanillaConfig, "fecha_inicio_plazo" | "plazo_dias" | "dias_por_planilla" | "porcentaje_avance_planilla_1">
 ): Map<string, HitoSeverinoLibroObra> {
   const dias = fechasCalendarioInclusive(periodo.fecha_inicio, periodo.fecha_fin)
   const map = new Map<string, HitoSeverinoLibroObra>()
+  const etiquetaP1 =
+    config && planillaNumero === 2
+      ? (() => {
+          const p1 = periodoPorNumero(config as ProyectoPlanillaConfig, 1)
+          return p1 ? etiquetaRangoPlanillaLegible(p1.fecha_inicio, p1.fecha_fin) : null
+        })()
+      : null
+
   for (const h of hitosPorPlanilla(planillaNumero)) {
     const fecha = dias[h.offset]
     if (!fecha) continue
-    map.set(fecha, { rubros: h.rubros, lineas: h.lineas })
+    const hito = expandirPlaceholdersHito({ rubros: h.rubros, lineas: h.lineas }, etiquetaP1)
+    map.set(fecha, hito)
   }
   return map
 }

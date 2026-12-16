@@ -222,7 +222,7 @@ export function consolidarLibroObraPeriodoPlanillaConsolidado(
   }
 
   const entradas: LibroObraEntradaDia[] = []
-  const hitosSeverino = hitosSeverinoPorFechaPlanilla(periodo, planillaNumero)
+  const hitosSeverino = hitosSeverinoPorFechaPlanilla(periodo, planillaNumero, config)
 
   for (const fecha of fechasCalendarioInclusive(desde, hasta)) {
     const evidencias = porFoto.get(fecha)?.evidencias ?? []

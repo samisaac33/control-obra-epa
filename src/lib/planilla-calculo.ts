@@ -75,3 +75,29 @@ export function periodoPorNumero(
 ): PlanillaPeriodo | null {
   return calcularPeriodosPlanilla(config).find((p) => p.numero === numero) ?? null
 }
+
+const MESES_CORTO_ES = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+] as const
+
+/** Ej. 26-oct–24-nov-2026 (rango inclusivo planilla). */
+export function etiquetaRangoPlanillaLegible(fechaInicio: string, fechaFin: string): string {
+  const corto = (iso: string) => {
+    const [, mm, dd] = iso.split("-")
+    const mes = MESES_CORTO_ES[Number(mm) - 1]
+    return `${Number(dd)}-${mes ?? mm}`
+  }
+  const anio = fechaInicio.slice(0, 4)
+  return `${corto(fechaInicio)}–${corto(fechaFin)}-${anio}`
+}

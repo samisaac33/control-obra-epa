@@ -316,9 +316,9 @@ for (const entrada of entradas) {
   assert.ok(nTramos >= 3 && nTramos <= 6, `3–6 tramos/día consolidado (${entrada.fecha}: ${nTramos})`)
 }
 
-const e27 = entradas.find((e) => e.fecha === "2026-10-27")
-const e30 = entradas.find((e) => e.fecha === "2026-10-30")
-assert.ok(e27 && e30, "entradas 27 y 30 oct")
+const e26 = entradas.find((e) => e.fecha === "2026-10-26")
+const e29 = entradas.find((e) => e.fecha === "2026-10-29")
+assert.ok(e26 && e29, "entradas 26 y 29 oct")
 const volumenesDia = cronograma.map((d) =>
   Math.round(d.actividades.reduce((s, a) => s + a.m3Desazolve, 0))
 )
@@ -327,11 +327,11 @@ const excDistintas = new Set(
   cronograma.flatMap((d) => d.actividades.map((a) => a.excavadorasEnFrente ?? 1))
 )
 assert.ok(excDistintas.size >= 2, "variedad de flota excavadoras en el período")
-const t27 = e27.formatoEpa!.bloquesFrente!.find((b) => b.id === "trasvase")!.trabajosRealizados
-assert.ok(t27.includes("producción del día"), "texto programático")
-assert.ok(t27.includes("PK "), "referencia PK")
+const t26 = e26.formatoEpa!.bloquesFrente!.find((b) => b.id === "trasvase")!.trabajosRealizados
+assert.ok(t26.includes("producción del día"), "texto programático")
+assert.ok(t26.includes("PK "), "referencia PK")
 
-const hitos = hitosSeverinoPorFechaPlanilla(periodo, 1)
+const hitos = hitosSeverinoPorFechaPlanilla(periodo, 1, config)
 assert.ok(hitos.size >= 7 && hitos.size <= 12, "Severino en hitos, no diario")
 const diasConSeverino = entradas.filter((e) => e.formatoEpa?.bloqueSeverino)
 assert.equal(diasConSeverino.length, hitos.size)
