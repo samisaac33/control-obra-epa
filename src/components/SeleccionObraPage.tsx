@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRight, Droplets, FileWarning } from "lucide-react"
+import { ArrowRight, Droplets, FileWarning, Megaphone } from "lucide-react"
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -42,6 +42,29 @@ export function SeleccionObraPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-8 sm:px-6">
+        <Link href="/comunicacion" className="group block">
+          <Card className="transition-colors hover:border-primary/40 hover:bg-primary/5">
+            <CardHeader className="flex flex-row items-start gap-4 space-y-0">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-foreground/10 bg-muted/80 text-foreground/80 group-hover:border-primary/30 group-hover:text-primary">
+                <Megaphone className="size-5" strokeWidth={1.75} aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <CardTitle className="text-base leading-snug sm:text-lg">
+                  Comunicación · Instagram
+                </CardTitle>
+                <CardDescription className="mt-2 text-sm leading-relaxed">
+                  Generación de piezas gráficas para emergencias y obras, con la API de Google
+                  (estilo EPA).
+                </CardDescription>
+                <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                  Abrir módulo
+                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </CardHeader>
+          </Card>
+        </Link>
+
         {obras.map(({ id, icon: Icon, descripcion }) => {
           const proyecto = PROYECTOS[id]
           return (
