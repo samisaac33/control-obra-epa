@@ -5,6 +5,7 @@ import {
   nombreCompletoPersonal,
   residenteObraElectrica,
 } from "@/src/data/planilla/personal-tecnico-contratista"
+import { FUENTE_MEDICION_SABANA } from "@/src/data/planilla/medicion-rubros-sabana-ejecutado"
 import type { PlanillaNumero, PlanillaPeriodo } from "@/src/data/planilla/types"
 import { fechasCalendarioInclusive } from "@/src/lib/libro-obra"
 
@@ -74,6 +75,15 @@ const HITOS_OFFSET_PLANILLA_1: Array<{ offset: number } & HitoSeverinoLibroObra>
 ]
 
 const HITOS_OFFSET_PLANILLA_2: Array<{ offset: number } & HitoSeverinoLibroObra> = [
+  {
+    offset: 0,
+    rubros: [9, 10, 11, 12, 13, 14, 15],
+    lineas: [
+      `Reconocimiento de medición planilla 2 y cierre documental cadena Severino (transformador), conforme ${FUENTE_MEDICION_SABANA}.`,
+      "Los rubros 9 a 15 se ejecutaron y constan en el libro de obra y anexos de la planilla 1 (27-oct–25-nov-2026): pruebas iniciales, aceite, termovacío, apertura de tapa, inspección interna y ajustes mecánicos.",
+      "En esta planilla se liquida ítem global (glb) cada rubro 9–15 sin repetir actividad en campo; soporte: protocolos TTR/Megger, informes de laboratorio y registro fotográfico de la subestación.",
+    ],
+  },
   {
     offset: 2,
     rubros: [16],

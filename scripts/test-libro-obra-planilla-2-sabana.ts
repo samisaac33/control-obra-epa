@@ -15,6 +15,7 @@ import { INTERVENCIONES_TRASVASE_PLANILLA_1 } from "../src/data/planilla/libro-o
 import { periodoPorNumero } from "../src/lib/planilla-calculo"
 import { cronogramaLibroObraFrente } from "../src/lib/libro-obra-cronograma-frente"
 import { consolidarLibroObraPeriodoPlanillaConsolidado } from "../src/lib/libro-obra-sintetico"
+import { hitosSeverinoPorFechaPlanilla } from "../src/lib/libro-obra-cronograma-severino"
 import { calcularRequerimientoPago } from "../src/lib/planilla-requerimiento-pago"
 
 const defs = valoresPorDefectoPlanilla(PROYECTO_DESASOLVE_CANALES)!
@@ -110,6 +111,15 @@ const entradas = consolidarLibroObraPeriodoPlanillaConsolidado(
   MEDICION_SABANA_PLANILLA_2
 )
 assert.ok(entradas.length >= 25, "libro P2 con producción casi diaria")
+
+const hitosSev = hitosSeverinoPorFechaPlanilla(periodo, 2)
+assert.equal(hitosSev.size, 4, "Severino P2: cierre 9–15 + hitos 16–18")
+const eInicio = entradas.find((e) => e.fecha === periodo.fecha_inicio)
+assert.ok(
+  eInicio?.formatoEpa?.bloqueSeverino?.trabajosRealizados.includes("Rub. 9") &&
+    eInicio.formatoEpa.bloqueSeverino.trabajosRealizados.includes("planilla 1"),
+  "primer día P2 amarra liquidación 9–15 con obra P1"
+)
 
 console.log("OK planilla 2 SABANA:", {
   diasLibro: entradas.length,
