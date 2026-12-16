@@ -7,7 +7,7 @@ import {
 } from "@/src/data/planilla/personal-tecnico-contratista"
 import type { PlanillaNumero } from "@/src/data/planilla/types"
 import { getProyecto } from "@/src/data/proyectos/catalog"
-import { cargarMedicionesRubrosPlanilla } from "@/src/lib/cargar-planilla-medicion-rubros"
+import { resolverMedicionesRubrosPlanilla } from "@/src/lib/cargar-planilla-medicion-rubros"
 import { cargarPlanillaConfigProyecto } from "@/src/lib/cargar-planilla-config"
 import { calcularCronogramaEjecutadoEpa, type ResumenCronogramaEpa } from "@/src/lib/planilla-cronograma-epa"
 
@@ -32,10 +32,10 @@ export async function prepararCronogramaEjecutadoEpaPdf(
   const rubros = presupuestoRubrosPorProyecto(proyectoId)
   const proyecto = getProyecto(proyectoId)
 
-  const med1 = await cargarMedicionesRubrosPlanilla(supabase, proyectoId, 1)
+  const med1 = await resolverMedicionesRubrosPlanilla(supabase, proyectoId, 1)
   const med2 =
     planillaNumero >= 2
-      ? await cargarMedicionesRubrosPlanilla(supabase, proyectoId, 2)
+      ? await resolverMedicionesRubrosPlanilla(supabase, proyectoId, 2)
       : []
 
   const ejecutado = calcularCronogramaEjecutadoEpa(

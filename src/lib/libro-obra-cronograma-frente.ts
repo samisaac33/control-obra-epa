@@ -6,7 +6,9 @@ import {
   type TramoDesazolveVae,
 } from "@/src/data/planilla/canales-desazolve-tramos-vae"
 import type { PlanillaNumero, PlanillaPeriodo, ProyectoPlanillaConfig } from "@/src/data/planilla/types"
+import type { MedicionRubroGuardada } from "@/src/lib/planilla-requerimiento-pago"
 import { cronogramaLibroObraResumenCanalPlanilla1 } from "@/src/lib/libro-obra-cronograma-resumen-canal-p1"
+import { cronogramaLibroObraResumenCanalPlanilla2 } from "@/src/lib/libro-obra-cronograma-resumen-canal-p2"
 import { fechasCalendarioInclusive } from "@/src/lib/libro-obra"
 import { calcularRequerimientoPago } from "@/src/lib/planilla-requerimiento-pago"
 import {
@@ -102,10 +104,47 @@ function cantidadPeriodoRubro(
   config: ProyectoPlanillaConfig,
   periodo: PlanillaPeriodo,
   planillaNumero: PlanillaNumero,
-  rubroId: number
+  rubroId: number,
+  mediciones?: MedicionRubroGuardada[]
 ): number {
-  const { lineas } = calcularRequerimientoPago(rubros, config, periodo, planillaNumero)
+  const { lineas } = calcularRequerimientoPago(
+    rubros,
+    config,
+    periodo,
+    planillaNumero,
+    mediciones
+  )
   return lineas.find((l) => l.rubroId === rubroId)?.cantidadPeriodo ?? 0
+}
+
+function ajustarDesalojoTendidoTrasvasePeriodo(
+  dias: DiaCronogramaFrente[],
+  m3DesalojoPeriodo: number,
+  m3TendidoPeriodo: number
+): DiaCronogramaFrente[] {
+  const totalDesazolve = dias.reduce(
+    (s, d) => s + d.actividades.reduce((t, a) => t + a.m3Desazolve, 0),
+    0
+  )
+  if (totalDesazolve <= 0) return dias
+
+  const kDes =
+    m3DesalojoPeriodo > 0 ? Math.min(1, m3DesalojoPeriodo / totalDesazolve) : 0
+  const kTen = m3TendidoPeriodo > 0 ? Math.min(1, m3TendidoPeriodo / totalDesazolve) : 0
+
+  return dias.map((d) => ({
+    ...d,
+    actividades: d.actividades.map((a) => {
+      const m3Des = Math.round(a.m3Desazolve * kDes * 100) / 100
+      const m3Ten = Math.round(a.m3Desazolve * kTen * 100) / 100
+      return {
+        ...a,
+        m3Desalojo: m3Des,
+        m3Tendido: m3Ten,
+        volquetas: m3Des > 0 ? a.volquetas || volquetasFlotaDesalojoTrasvaseDia(m3Des, a.excavadorasEnFrente ?? 1) : 0,
+      }
+    }),
+  }))
 }
 
 export function metrosDesdeM3Tramo(tramo: TramoDesazolveVae, m3: number): number {
@@ -229,7 +268,8 @@ export function cronogramaLibroObraFrente(
   config: ProyectoPlanillaConfig,
   periodo: PlanillaPeriodo,
   planillaNumero: PlanillaNumero,
-  rubDesazolveId: number
+  rubDesazolveId: number,
+  mediciones?: MedicionRubroGuardada[]
 ): DiaCronogramaFrente[] {
   const dias = fechasCalendarioInclusive(desde, hasta)
   if (dias.length === 0) return []
@@ -238,7 +278,18 @@ export function cronogramaLibroObraFrente(
     return cronogramaLibroObraResumenCanalPlanilla1(frente, desde, hasta)
   }
 
-  const volumenPeriodo = cantidadPeriodoRubro(rubros, config, periodo, planillaNumero, rubDesazolveId)
+  if (planillaNumero === 2 && (frente === "trasvase" || frente === "san_antonio")) {
+    return cronogramaLibroObraResumenCanalPlanilla2(frente, desde, hasta)
+  }
+
+  const volumenPeriodo = cantidadPeriodoRubro(
+    rubros,
+    config,
+    periodo,
+    planillaNumero,
+    rubDesazolveId,
+    mediciones
+  )
   if (volumenPeriodo <= 0) {
     return dias.map((fecha) => ({ fecha, frente, actividades: [] }))
   }
@@ -363,11 +414,31 @@ export function cronogramaLibroObraFrente(
     }
   }
 
-  return dias.map((fecha) => ({
+  let resultado = dias.map((fecha) => ({
     fecha,
     frente,
     actividades: porFecha.get(fecha) ?? [],
   }))
+
+  if (frente === "trasvase" && mediciones && mediciones.length > 0) {
+    const m3Desalojo = cantidadPeriodoRubro(rubros, config, periodo, planillaNumero, 3, mediciones)
+    const m3Tendido = cantidadPeriodoRubro(rubros, config, periodo, planillaNumero, 4, mediciones)
+    resultado = ajustarDesalojoTendidoTrasvasePeriodo(resultado, m3Desalojo, m3Tendido)
+  }
+
+  if (frente === "san_antonio" && mediciones && mediciones.length > 0) {
+    resultado = resultado.map((d) => ({
+      ...d,
+      actividades: d.actividades.map((a) => ({
+        ...a,
+        m3Desalojo: 0,
+        m3Tendido: 0,
+        volquetas: 0,
+      })),
+    }))
+  }
+
+  return resultado
 }
 
 function formatoPk(m: number): string {

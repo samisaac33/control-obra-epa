@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import { medicionSabanaPorPlanilla } from "@/src/data/planilla/medicion-rubros-sabana-ejecutado"
+import { PROYECTO_DESASOLVE_CANALES } from "@/src/data/proyectos/catalog"
 import type { PlanillaNumero } from "@/src/data/planilla/types"
 import type { MedicionRubroGuardada } from "@/src/lib/planilla-requerimiento-pago"
 
@@ -21,6 +23,20 @@ export async function cargarMedicionesRubrosPlanilla(
     cantidad_periodo: Number(row.cantidad_periodo),
     cantidad_acumulada_anterior: Number(row.cantidad_acumulada_anterior),
   }))
+}
+
+/** DB primero; si no hay filas en desasolve-canales, usa mediciones SABANA oficiales. */
+export async function resolverMedicionesRubrosPlanilla(
+  supabase: SupabaseClient,
+  proyectoId: string,
+  planillaNumero: PlanillaNumero
+): Promise<MedicionRubroGuardada[]> {
+  const guardadas = await cargarMedicionesRubrosPlanilla(supabase, proyectoId, planillaNumero)
+  if (guardadas.length > 0) return guardadas
+  if (proyectoId === PROYECTO_DESASOLVE_CANALES) {
+    return medicionSabanaPorPlanilla(planillaNumero)
+  }
+  return []
 }
 
 export type GuardarMedicionRubroInput = {

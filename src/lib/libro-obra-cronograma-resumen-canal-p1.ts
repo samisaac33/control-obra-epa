@@ -150,11 +150,14 @@ function redondearReparto(pesos: number[], total: number): number[] {
  * Varias intervenciones MAP en paralelo cada día (~5 frentes trasvase).
  * El cupo del día se reparte entre las primeras N con volumen pendiente.
  */
-function construirCronogramaTrasvase(dias: string[]): Map<string, ActividadTramoCronograma[]> {
+function construirCronogramaTrasvase(
+  dias: string[],
+  intervenciones: IntervencionResumenCanalPlanilla1[]
+): Map<string, ActividadTramoCronograma[]> {
   const porFecha = new Map<string, ActividadTramoCronograma[]>()
   for (const f of dias) porFecha.set(f, [])
 
-  const estados: EstadoIntervencion[] = INTERVENCIONES_TRASVASE_PLANILLA_1.map((intervencion) => ({
+  const estados: EstadoIntervencion[] = intervenciones.map((intervencion) => ({
     intervencion,
     restanteM3: intervencion.volumenM3,
     acumuladoM3: 0,
@@ -243,13 +246,12 @@ function construirCronogramaTrasvase(dias: string[]): Map<string, ActividadTramo
   return porFecha
 }
 
-function excavadorasSanAntonioEnFecha(fecha: string): number {
-  return FECHAS_SAN_ANTONIO_UNA_EXCAVADORA.has(fecha) ? 1 : 2
-}
-
-function construirCronogramaSanAntonio(dias: string[]): Map<string, ActividadTramoCronograma[]> {
+function construirCronogramaSanAntonio(
+  dias: string[],
+  intervencion: IntervencionResumenCanalPlanilla1,
+  fechasUnaExcavadora: Set<string> = FECHAS_SAN_ANTONIO_UNA_EXCAVADORA
+): Map<string, ActividadTramoCronograma[]> {
   const porFecha = new Map<string, ActividadTramoCronograma[]>()
-  const intervencion = INTERVENCION_SAN_ANTONIO_PLANILLA_1
   const curvaSa = objetivosM3PorDiaProgramatico(dias.length, intervencion.volumenM3)
   let acum = 0
   let drift = intervencion.volumenM3
@@ -257,7 +259,7 @@ function construirCronogramaSanAntonio(dias: string[]): Map<string, ActividadTra
 
   for (let dayIdx = 0; dayIdx < dias.length; dayIdx++) {
     const fecha = dias[dayIdx]!
-    const excavadorasObjetivo = excavadorasSanAntonioEnFecha(fecha)
+    const excavadorasObjetivo = fechasUnaExcavadora.has(fecha) ? 1 : 2
     if (excavadorasFijasSa == null) excavadorasFijasSa = excavadorasObjetivo
     let cambioFlota = false
     if (
@@ -338,16 +340,23 @@ export function aplicarDesalojoTendidoTrasvaseCap(
 
 export { m3MaximoUnaExcavadoraJornada }
 
-export function cronogramaLibroObraResumenCanalPlanilla1(
+export function cronogramaLibroObraResumenCanalDesdeIntervenciones(
   frente: FrenteDesazolveVae,
   desde: string,
-  hasta: string
+  hasta: string,
+  opts: {
+    intervencionesTrasvase: IntervencionResumenCanalPlanilla1[]
+    intervencionSanAntonio: IntervencionResumenCanalPlanilla1
+    desalojoTrasvaseM3: number
+    tendidoTrasvaseM3: number
+    fechasSanAntonioUnaExcavadora?: Set<string>
+  }
 ): DiaCronogramaFrente[] {
   const dias = fechasCalendarioInclusive(desde, hasta)
   if (dias.length === 0) return []
 
   if (frente === "trasvase") {
-    const porFecha = construirCronogramaTrasvase(dias)
+    const porFecha = construirCronogramaTrasvase(dias, opts.intervencionesTrasvase)
     const result = dias.map((fecha) => ({
       fecha,
       frente,
@@ -355,14 +364,18 @@ export function cronogramaLibroObraResumenCanalPlanilla1(
     }))
     aplicarDesalojoTendidoTrasvaseCap(
       result,
-      DESALOJO_M3_PLANILLA_1_TRASVASE,
-      TENDIDO_M3_PLANILLA_1_TRASVASE
+      opts.desalojoTrasvaseM3,
+      opts.tendidoTrasvaseM3
     )
     return result
   }
 
   if (frente === "san_antonio") {
-    const porFecha = construirCronogramaSanAntonio(dias)
+    const porFecha = construirCronogramaSanAntonio(
+      dias,
+      opts.intervencionSanAntonio,
+      opts.fechasSanAntonioUnaExcavadora
+    )
     return dias.map((fecha) => ({
       fecha,
       frente,
@@ -371,4 +384,18 @@ export function cronogramaLibroObraResumenCanalPlanilla1(
   }
 
   return dias.map((fecha) => ({ fecha, frente, actividades: [] }))
+}
+
+export function cronogramaLibroObraResumenCanalPlanilla1(
+  frente: FrenteDesazolveVae,
+  desde: string,
+  hasta: string
+): DiaCronogramaFrente[] {
+  return cronogramaLibroObraResumenCanalDesdeIntervenciones(frente, desde, hasta, {
+    intervencionesTrasvase: INTERVENCIONES_TRASVASE_PLANILLA_1,
+    intervencionSanAntonio: INTERVENCION_SAN_ANTONIO_PLANILLA_1,
+    desalojoTrasvaseM3: DESALOJO_M3_PLANILLA_1_TRASVASE,
+    tendidoTrasvaseM3: TENDIDO_M3_PLANILLA_1_TRASVASE,
+    fechasSanAntonioUnaExcavadora: FECHAS_SAN_ANTONIO_UNA_EXCAVADORA,
+  })
 }
