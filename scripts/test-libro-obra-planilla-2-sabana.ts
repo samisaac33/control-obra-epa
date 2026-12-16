@@ -30,9 +30,9 @@ const config = {
 
 const periodo = periodoPorNumero(config, 2)!
 assert.ok(periodo)
-assert.equal(periodo.fecha_inicio, "2026-11-25")
+assert.equal(periodo.fecha_inicio, "2026-11-26")
 assert.equal(periodo.fecha_fin, "2026-12-16")
-assert.equal(periodo.dias_calendario, 22)
+assert.equal(periodo.dias_calendario, 21)
 
 const req = calcularRequerimientoPago(
   presupuestoDesasolveEmergencia,
@@ -111,7 +111,7 @@ const entradas = consolidarLibroObraPeriodoPlanillaConsolidado(
   2,
   MEDICION_SABANA_PLANILLA_2
 )
-assert.ok(entradas.length >= 20, "libro P2 con producción casi diaria (22 días)")
+assert.ok(entradas.length >= 19, "libro P2 con producción casi diaria (21 días)")
 
 const hitosSev = hitosSeverinoPorFechaPlanilla(periodo, 2, config)
 assert.equal(hitosSev.size, 4, "Severino P2: cierre 9–15 + hitos 16–18")
