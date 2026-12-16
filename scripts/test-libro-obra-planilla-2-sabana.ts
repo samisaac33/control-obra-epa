@@ -115,11 +115,13 @@ assert.ok(entradas.length >= 25, "libro P2 con producción casi diaria")
 const hitosSev = hitosSeverinoPorFechaPlanilla(periodo, 2)
 assert.equal(hitosSev.size, 4, "Severino P2: cierre 9–15 + hitos 16–18")
 const eInicio = entradas.find((e) => e.fecha === periodo.fecha_inicio)
+const textoSevInicio = eInicio?.formatoEpa?.bloqueSeverino?.trabajosRealizados ?? ""
 assert.ok(
-  eInicio?.formatoEpa?.bloqueSeverino?.trabajosRealizados.includes("Rub. 9") &&
-    eInicio.formatoEpa.bloqueSeverino.trabajosRealizados.includes("planilla 1"),
+  textoSevInicio.includes("Rub. 9") && textoSevInicio.includes("planilla 1"),
   "primer día P2 amarra liquidación 9–15 con obra P1"
 )
+assert.ok(!/sabana/i.test(textoSevInicio), "libro sin mención SABANA")
+assert.ok(!textoSevInicio.includes("EPA-EPA-2026-00134-RES-001"), "libro sin código de resolución en narrativa")
 
 console.log("OK planilla 2 SABANA:", {
   diasLibro: entradas.length,
