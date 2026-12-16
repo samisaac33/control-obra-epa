@@ -6,6 +6,7 @@ import {
   type LibroObraFrenteId,
 } from "@/src/data/planilla/libro-obra-frentes"
 import type { PlanillaNumero, PlanillaPeriodo, ProyectoPlanillaConfig } from "@/src/data/planilla/types"
+import type { MedicionRubroGuardada } from "@/src/lib/planilla-requerimiento-pago"
 import type { RegistroFotoBase } from "@/src/lib/evidencias-grupo"
 import {
   cronogramaLibroObraFrente,
@@ -123,7 +124,8 @@ function consolidarFrente(
   rubros: Rubro[],
   config: ProyectoPlanillaConfig,
   periodo: PlanillaPeriodo,
-  planillaNumero: PlanillaNumero
+  planillaNumero: PlanillaNumero,
+  mediciones?: MedicionRubroGuardada[]
 ): LibroObraEntradaDia[] {
   const cfg = frenteLibroObra(frenteId)
   const porFoto = new Map(consolidarLibroObra(registrosFoto).map((e) => [e.fecha, e]))
@@ -135,7 +137,8 @@ function consolidarFrente(
     config,
     periodo,
     planillaNumero,
-    cfg.rubDesazolve
+    cfg.rubDesazolve,
+    mediciones
   )
   const cronogramaPorFecha = new Map(cronograma.map((d) => [d.fecha, d]))
 
@@ -196,7 +199,8 @@ export function consolidarLibroObraPeriodoPlanillaConsolidado(
   rubros: Rubro[],
   config: ProyectoPlanillaConfig,
   periodo: PlanillaPeriodo,
-  planillaNumero: PlanillaNumero
+  planillaNumero: PlanillaNumero,
+  mediciones?: MedicionRubroGuardada[]
 ): LibroObraEntradaDia[] {
   const porFoto = new Map(consolidarLibroObra(registrosFoto).map((e) => [e.fecha, e]))
   const cronogramasPorFrente = new Map<LibroObraFrenteId, Map<string, DiaCronogramaFrente>>()
@@ -211,7 +215,8 @@ export function consolidarLibroObraPeriodoPlanillaConsolidado(
       config,
       periodo,
       planillaNumero,
-      cfg.rubDesazolve
+      cfg.rubDesazolve,
+      mediciones
     )
     cronogramasPorFrente.set(f.id, new Map(cronograma.map((d) => [d.fecha, d])))
   }

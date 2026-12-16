@@ -6,6 +6,7 @@ import { valoresPorDefectoPlanilla } from "@/src/data/planilla/planilla-defaults
 import type { PlanillaNumero, PlanillaPeriodo, ProyectoPlanillaConfig } from "@/src/data/planilla/types"
 import { cargarEvidenciasLibroObra } from "@/src/lib/cargar-evidencias-libro-obra"
 import { cargarEventosParalizacionProyecto } from "@/src/lib/cargar-eventos-paralizacion"
+import { resolverMedicionesRubrosPlanilla } from "@/src/lib/cargar-planilla-medicion-rubros"
 import { cargarPlanillaConfigProyecto } from "@/src/lib/cargar-planilla-config"
 import { cargarTicketsDesalojoProyecto } from "@/src/lib/cargar-tickets-desalojo"
 import { consolidarLibroObraPeriodoPlanillaConsolidado } from "@/src/lib/libro-obra-sintetico"
@@ -63,7 +64,10 @@ export async function cargarLibroObraPeriodoPlanilla(
         }
       : configBase
 
-  const rubros = presupuestoRubrosPorProyecto(proyectoId)
+  const [rubros, mediciones] = await Promise.all([
+    Promise.resolve(presupuestoRubrosPorProyecto(proyectoId)),
+    resolverMedicionesRubrosPlanilla(supabase, proyectoId, planillaNumero),
+  ])
 
   return consolidarLibroObraPeriodoPlanillaConsolidado(
     proyectoId,
@@ -77,6 +81,7 @@ export async function cargarLibroObraPeriodoPlanilla(
     rubros,
     config,
     periodo,
-    planillaNumero
+    planillaNumero,
+    mediciones
   )
 }

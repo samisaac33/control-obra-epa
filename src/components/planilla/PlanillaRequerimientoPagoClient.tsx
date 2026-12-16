@@ -20,8 +20,8 @@ import { presupuestoRubrosPorProyecto } from "@/src/data/planilla/presupuesto-po
 import type { PlanillaNumero, PlanillaPeriodo, ProyectoPlanillaConfig } from "@/src/data/planilla/types"
 import { useProyecto } from "@/src/contexts/ProyectoContext"
 import {
-  cargarMedicionesRubrosPlanilla,
   guardarMedicionesRubrosPlanilla,
+  resolverMedicionesRubrosPlanilla,
 } from "@/src/lib/cargar-planilla-medicion-rubros"
 import {
   calcularRequerimientoPago,
@@ -75,7 +75,11 @@ export function PlanillaRequerimientoPagoClient({
     setLoading(true)
     setError(null)
     try {
-      const mediciones = await cargarMedicionesRubrosPlanilla(supabase, proyectoId, planillaNumero)
+      const mediciones = await resolverMedicionesRubrosPlanilla(
+        supabase,
+        proyectoId,
+        planillaNumero
+      )
       if (mediciones.length === 0) {
         aplicarSugeridas()
       } else {

@@ -1,6 +1,6 @@
 import { presupuestoRubrosPorProyecto } from "@/src/data/planilla/presupuesto-por-proyecto"
 import { getProyecto, proyectoTieneModulo } from "@/src/data/proyectos/catalog"
-import { cargarMedicionesRubrosPlanilla } from "@/src/lib/cargar-planilla-medicion-rubros"
+import { resolverMedicionesRubrosPlanilla } from "@/src/lib/cargar-planilla-medicion-rubros"
 import { cargarPlanillaConfigProyecto } from "@/src/lib/cargar-planilla-config"
 import { periodoPorNumero } from "@/src/lib/planilla-calculo"
 import { calcularRequerimientoPago } from "@/src/lib/planilla-requerimiento-pago"
@@ -41,7 +41,7 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const rubros = presupuestoRubrosPorProyecto(proyectoId)
-    const mediciones = await cargarMedicionesRubrosPlanilla(supabase, proyectoId, planillaNumero)
+    const mediciones = await resolverMedicionesRubrosPlanilla(supabase, proyectoId, planillaNumero)
     const resumen = calcularRequerimientoPago(
       rubros,
       config,
