@@ -23,6 +23,38 @@ if (!url || !key) {
   process.exit(1)
 }
 
+function jwtRole(apiKey: string): string | null {
+  try {
+    const payload = JSON.parse(Buffer.from(apiKey.split(".")[1]!, "base64url").toString("utf8"))
+    return typeof payload.role === "string" ? payload.role : null
+  } catch {
+    try {
+      const payload = JSON.parse(Buffer.from(apiKey.split(".")[1]!, "base64").toString("utf8"))
+      return typeof payload.role === "string" ? payload.role : null
+    } catch {
+      return null
+    }
+  }
+}
+
+const role = jwtRole(key)
+if (role !== "service_role") {
+  const ref = new URL(url).hostname.split(".")[0]
+  console.error(
+    [
+      `La clave configurada no es service_role (rol JWT: ${role ?? "desconocido"}).`,
+      "Los inserts en planilla_medicion_rubros exigen service_role o SQL Editor (bypass RLS).",
+      "",
+      "Opción A — Supabase → SQL Editor (proyecto " + ref + "):",
+      "  Pegue y ejecute supabase/seed/planilla_medicion_rubros_sabana.sql",
+      "",
+      "Opción B — Añada la service_role real en el entorno y vuelva a ejecutar:",
+      "  npm run seed:planilla-medicion-sabana",
+    ].join("\n")
+  )
+  process.exit(1)
+}
+
 const supabase = createClient(url, key)
 
 function filas(planilla: 1 | 2) {
