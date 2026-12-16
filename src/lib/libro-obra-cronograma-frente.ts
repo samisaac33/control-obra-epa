@@ -8,6 +8,7 @@ import {
 import type { PlanillaNumero, PlanillaPeriodo, ProyectoPlanillaConfig } from "@/src/data/planilla/types"
 import type { MedicionRubroGuardada } from "@/src/lib/planilla-requerimiento-pago"
 import { cronogramaLibroObraResumenCanalPlanilla1 } from "@/src/lib/libro-obra-cronograma-resumen-canal-p1"
+import { cronogramaLibroObraResumenCanalPlanilla2 } from "@/src/lib/libro-obra-cronograma-resumen-canal-p2"
 import { fechasCalendarioInclusive } from "@/src/lib/libro-obra"
 import { calcularRequerimientoPago } from "@/src/lib/planilla-requerimiento-pago"
 import {
@@ -275,6 +276,10 @@ export function cronogramaLibroObraFrente(
 
   if (planillaNumero === 1 && (frente === "trasvase" || frente === "san_antonio")) {
     return cronogramaLibroObraResumenCanalPlanilla1(frente, desde, hasta)
+  }
+
+  if (planillaNumero === 2 && (frente === "trasvase" || frente === "san_antonio")) {
+    return cronogramaLibroObraResumenCanalPlanilla2(frente, desde, hasta)
   }
 
   const volumenPeriodo = cantidadPeriodoRubro(

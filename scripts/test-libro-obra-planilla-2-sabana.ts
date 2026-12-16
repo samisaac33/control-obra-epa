@@ -11,6 +11,7 @@ import {
 import { presupuestoDesasolveEmergencia } from "../src/data/planilla/presupuesto-desasolve-emergencia"
 import { valoresPorDefectoPlanilla } from "../src/data/planilla/planilla-defaults-ejecucion"
 import { PROYECTO_DESASOLVE_CANALES } from "../src/data/proyectos/catalog"
+import { INTERVENCIONES_TRASVASE_PLANILLA_1 } from "../src/data/planilla/libro-obra-resumen-canal-planilla-1"
 import { periodoPorNumero } from "../src/lib/planilla-calculo"
 import { cronogramaLibroObraFrente } from "../src/lib/libro-obra-cronograma-frente"
 import { consolidarLibroObraPeriodoPlanillaConsolidado } from "../src/lib/libro-obra-sintetico"
@@ -63,6 +64,17 @@ const cronTras = cronogramaLibroObraFrente(
 const sumDes = cronTras.reduce((s, d) => s + d.actividades.reduce((t, a) => t + a.m3Desazolve, 0), 0)
 const sumDesal = cronTras.reduce((s, d) => s + d.actividades.reduce((t, a) => t + a.m3Desalojo, 0), 0)
 const sumTen = cronTras.reduce((s, d) => s + d.actividades.reduce((t, a) => t + a.m3Tendido, 0), 0)
+
+const idsTramoP2 = new Set(
+  cronTras.flatMap((d) => d.actividades.map((a) => a.tramoId)).filter(Boolean)
+)
+for (const i of INTERVENCIONES_TRASVASE_PLANILLA_1) {
+  assert.ok(
+    idsTramoP2.has(`resumen-canal-map-${i.mapa}`),
+    `P2 debe usar misma intervención MAP ${i.mapa}, no tramos VAE nuevos`
+  )
+}
+assert.ok(!idsTramoP2.size || ![...idsTramoP2].some((id) => id.startsWith("vae-")), "sin tramos catálogo VAE en P2")
 
 assert.ok(Math.abs(sumDes - 315_657) < 1, `Σ desazolve trasvase P2 = ${sumDes}`)
 assert.ok(Math.abs(sumDesal - 30_040) < 1, `Σ desalojo trasvase P2 = ${sumDesal}`)
